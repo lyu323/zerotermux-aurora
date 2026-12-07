@@ -36,6 +36,9 @@ jobs:
             echo "sdkmanager 不在 PATH，交给 AGP 自动下载"
           fi
 
+      - name: 构建时修补上游资源转义（仅 runner 副本，仓库源码不变）
+        run: python3 scripts/fix_build_resources.py
+
       - name: 编译 arm64 Debug APK
         run: |
           export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
