@@ -1,0 +1,103 @@
+name: 构建极光 ZeroTermux
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 准备 Android SDK / NDK（runner 预装，容错）
+        continue-on-error: true
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          SDKMGR="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMGR" ]; then SDKMGR=$(command -v sdkmanager || true); fi
+          if [ -n "$SDKMGR" ] && [ -x "$SDKMGR" ]; then
+            yes | "$SDKMGR" --licenses >/dev/null 2>&1 || true
+            "$SDKMGR" "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865" || true
+          else
+            echo "sdkmanager 不在 PATH，交给 AGP 自动下载"
+          fi
+
+      - name: 编译 arm64 Debug APK
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          chmod +x gradlew
+          set -o pipefail
+          ./gradlew :app:assembleDebug -Darch=arm64 --stacktrace 2>&1 | tee build.log
+
+      - name: 失败时把错误摘要回传到 commit comment
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, re
+          lines = open('build.log', encoding='utf-8', errors='replace').read().splitlines()
+          keys = re.compile(r'(error:|FAILURE:|What went wrong|Could not|does not|Caused by:|Execution failed|Exception|not found|No such|cannot find symbol|unresolved|Could not find)', re.I)
+          picked = [l for l in lines if keys.search(l)][:45]
+          tail = lines[-18:]
+          body = "## 构建失败摘要\n\n```\n" + "\n".join(picked) + "\n```\n\n<details><summary>日志尾部</summary>\n\n```\n" + "\n".join(tail) + "\n```\n</details>"
+          json.dump({"body": body}, open('comment.json','w'), ensure_ascii=False)
+          PY
+          curl -sS -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/commits/${{ github.sha }}/comments" \
+            --data-binary @comment.json -o /dev/null -w "comment_http=%{http_code}\n" || true
+
+      - name: 整理产物并验签
+        if: success()
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          mkdir -p out
+          APK=$(find app/build/outputs/apk -name "*.apk" | head -1)
+          echo "源 APK: $APK"
+          cp "$APK" out/ZeroTermux-Aurora-v1.0.0-arm64.apk
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort | tail -1)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --verbose out/ZeroTermux-Aurora-v1.0.0-arm64.apk
+          fi
+          ls -lh out/
+
+      - name: 上传 APK 构件
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZeroTermux-Aurora-APK
+          path: out/ZeroTermux-Aurora-v1.0.0-arm64.apk
+
+      - name: 发布 Release
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          NOTES="基于 hanxinhao000/ZeroTermux 0.118.3.64 的图形增量层。
+          上游 2066 个文件逐字未改，只在 Manifest 末尾纯追加一个新 Activity 声明。
+          包名 com.termux、签名沿用上游 phone.jks：与上游 ZeroTermux 可覆盖升级；
+          与官方 Termux 同包名不同证书，装前需卸载官方版。
+          arm64-v8a 单包。未经真机验证，首次启动会解压 bootstrap，请耐心等。"
+          if gh release view v1.0.0 >/dev/null 2>&1; then
+            gh release upload v1.0.0 out/ZeroTermux-Aurora-v1.0.0-arm64.apk --clobber
+          else
+            gh release create v1.0.0 out/ZeroTermux-Aurora-v1.0.0-arm64.apk \
+              --title "极光 ZeroTermux v1.0.0 (arm64)" --notes "$NOTES" --target main
+          fi

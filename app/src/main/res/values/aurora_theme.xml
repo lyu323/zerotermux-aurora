@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 极光图形层专用主题：新增文件，不覆盖上游任何 style -->
+    <style name="Theme.Aurora" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#FF070D18</item>
+        <item name="android:statusBarColor">#FF070D18</item>
+        <item name="android:navigationBarColor">#FF070D18</item>
+        <item name="android:colorAccent">#FF7CF0D0</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>
