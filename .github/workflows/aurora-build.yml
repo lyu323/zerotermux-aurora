@@ -36,6 +36,11 @@ jobs:
             echo "sdkmanager 不在 PATH，交给 AGP 自动下载"
           fi
 
+      - name: 清理旧的 Gradle transform 副本
+        run: |
+          rm -rf ~/.gradle/caches/9.2.1/transforms ~/.gradle/caches/transforms-* 2>/dev/null || true
+          echo "旧的 jetified 资源副本已清除，AGP 会从修补后的 aar 重新展开"
+
       - name: 构建时修补上游资源转义（仅 runner 副本，仓库源码不变）
         run: |
           set -o pipefail
@@ -110,3 +115,19 @@ jobs:
             gh release create v1.0.0 out/ZeroTermux-Aurora-v1.0.0-arm64.apk \
               --title "极光 ZeroTermux v1.0.0 (arm64)" --notes "$NOTES" --target main
           fi
+
+      - name: 推送 APK 到独立 apk 分支（便于源码包同渠道交付）
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp out/ZeroTermux-Aurora-v1.0.0-arm64.apk /tmp/aurora.apk
+          git config user.email "actions@github.com"
+          git config user.name "github-actions[bot]"
+          git checkout --orphan apk
+          git rm -rf . >/dev/null 2>&1 || true
+          cp /tmp/aurora.apk ./ZeroTermux-Aurora-v1.0.0-arm64.apk
+          git add -f ZeroTermux-Aurora-v1.0.0-arm64.apk
+          git commit -m "APK v1.0.0 arm64"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" apk
+          echo "apk 分支已推送"
