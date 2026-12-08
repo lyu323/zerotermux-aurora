@@ -14,7 +14,9 @@ import android.os.Handler;
 import android.graphics.Typeface;
 import android.os.Looper;
 import android.provider.OpenableColumns;
+import android.text.Editable;
 import android.text.SpannableString;
+import android.text.TextWatcher;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.StyleSpan;
 import android.view.Gravity;
@@ -91,6 +93,13 @@ public class AuroraHomeActivity extends Activity {
     private int histCursor = -1;
     private int current = 0;
 
+    // v1.0.5 图形抽屉
+    private FrameLayout drawerOverlay;
+    private LinearLayout drawerPanel;
+    private LinearLayout drawerResults;
+    private EditText drawerSearch;
+    private boolean drawerOpen = false;
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         pref = getSharedPreferences(PREF, MODE_PRIVATE);
@@ -137,9 +146,23 @@ public class AuroraHomeActivity extends Activity {
         buildModules();
         buildExtend();
         buildAbout();
-        setContentView(root);
+
+        FrameLayout outer = new FrameLayout(this);
+        outer.addView(root, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        drawerOverlay = buildDrawer();
+        outer.addView(drawerOverlay, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        setContentView(outer);
         select(0);
         if (fontIdx != 0) applyFontScale(root, FONT_SCALES[fontIdx]);
+    }
+
+    @Override public void onBackPressed() {
+        if (drawerOpen) { closeDrawer(); return; }
+        super.onBackPressed();
     }
 
     private static int clamp(int v, int len) { return v < 0 || v >= len ? 0 : v; }
@@ -205,11 +228,19 @@ public class AuroraHomeActivity extends Activity {
         titles.setOrientation(LinearLayout.VERTICAL);
         titles.addView(AuroraUi.text(this, "极光 ZeroTermux", 23, AuroraUi.TEXT, true));
         TextView sub = AuroraUi.text(this,
-                "v" + AuroraTools.AURORA_VERSION + " · 极光终端 · 命令中心", 12, AuroraUi.SUB, false);
+                "v" + AuroraTools.AURORA_VERSION + " · ☰ 抽屉 · 图形化", 12, AuroraUi.SUB, false);
         sub.setPadding(0, AuroraUi.dp(this, 3), 0, 0);
         titles.addView(sub);
         bar.addView(titles, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView menu = AuroraUi.chip(this, "☰");
+        menu.setTextColor(AuroraUi.MINT);
+        menu.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 17f);
+        AuroraUi.press(menu);
+        menu.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { toggleDrawer(); }
+        });
+        bar.addView(menu);
         TextView font = AuroraUi.chip(this, "Aa");
         font.setTextColor(AuroraUi.MINT);
         font.setOnClickListener(new View.OnClickListener() {
@@ -222,6 +253,264 @@ public class AuroraHomeActivity extends Activity {
         });
         bar.addView(font);
         return bar;
+    }
+
+    // ---------------- v1.0.5 图形抽屉 ----------------
+    private int drawerWidth;
+
+    private FrameLayout buildDrawer() {
+        FrameLayout ov = new FrameLayout(this);
+        ov.setVisibility(View.GONE);
+
+        View mask = new View(this);
+        mask.setBackgroundColor(0x9904070E);
+        mask.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { closeDrawer(); }
+        });
+        ov.addView(mask, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+
+        drawerWidth = (int) (getResources().getDisplayMetrics().widthPixels * 0.84f);
+        drawerPanel = new LinearLayout(this);
+        drawerPanel.setOrientation(LinearLayout.VERTICAL);
+        drawerPanel.setBackgroundDrawable(AuroraUi.glass(0xF60B1424, AuroraUi.MINT,
+                AuroraUi.dp(this, 20), AuroraUi.dp(this, 1)));
+        drawerPanel.setPadding(AuroraUi.dp(this, 16), statusBarHeight() + AuroraUi.dp(this, 14),
+                AuroraUi.dp(this, 14), AuroraUi.dp(this, 14));
+
+        LinearLayout head = AuroraUi.row(this);
+        LinearLayout ht = new LinearLayout(this);
+        ht.setOrientation(LinearLayout.VERTICAL);
+        ht.addView(AuroraUi.text(this, "☰ 全部功能", 20, AuroraUi.TEXT, true));
+        ht.addView(AuroraUi.text(this,
+                "不用记双击 / 音量键，这里点一下就到", 11, AuroraUi.SUB, false));
+        head.addView(ht, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView x = AuroraUi.chip(this, "✕");
+        x.setTextColor(AuroraUi.MINT);
+        x.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { closeDrawer(); }
+        });
+        head.addView(x);
+        drawerPanel.addView(head);
+        drawerPanel.addView(AuroraUi.space(this, 10));
+        drawerPanel.addView(AuroraUi.divider(this));
+        drawerPanel.addView(AuroraUi.space(this, 10));
+
+        ScrollView sv = new ScrollView(this);
+        sv.setFillViewport(true);
+        sv.setVerticalScrollBarEnabled(false);
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        buildDrawerContent(body);
+        sv.addView(body, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        drawerPanel.addView(sv, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        ov.addView(drawerPanel, new FrameLayout.LayoutParams(drawerWidth,
+                FrameLayout.LayoutParams.MATCH_PARENT, Gravity.LEFT));
+        return ov;
+    }
+
+    private void buildDrawerContent(LinearLayout b) {
+        // ① 新手 / 图形化
+        group(b, "🆕 新手与图形化");
+        b.addView(item("🆕 第一次用？4 步引导", "换源 / 装工具 / 看懂黑话", new View.OnClickListener() {
+            @Override public void onClick(View v) { act(AuroraGuideActivity.class); }
+        }));
+        b.addView(item("🎨 图形化终端外观", "滑块 + 实时预览，不用手改配置", new View.OnClickListener() {
+            @Override public void onClick(View v) { act(AuroraLookActivity.class); }
+        }));
+        b.addView(item("🧪 代码实验室", "C / Python / Node / Shell 写完就跑", new View.OnClickListener() {
+            @Override public void onClick(View v) { act(AuroraLabActivity.class); }
+        }));
+
+        // ② 原双击功能 → 图形化替代（重点需求 5）
+        group(b, "✋ 原双击功能 · 现已图形化");
+        b.addView(item("⌨ 快捷命令栏", "以前双击命令窗口 → 现在点这里进终端页", new View.OnClickListener() {
+            @Override public void onClick(View v) { gotoPage(1); }
+        }));
+        b.addView(item("🧰 工具箱（模块中心）", "以前双指单击 → 现在点这里进插件页", new View.OnClickListener() {
+            @Override public void onClick(View v) { gotoPage(2); }
+        }));
+        b.addView(item("📁 文件浏览器", "以前右侧菜单 → 现在用 SAF 文件速览", new View.OnClickListener() {
+            @Override public void onClick(View v) { gotoPage(3); }
+        }));
+        b.addView(item("▤ 会话 / 菜单栏", "仍在完整终端，音量键与右侧菜单照旧", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                closeDrawer(); openOriginal();
+                toast("完整终端里：右侧菜单 / 音量键仍可开会话栏，功能没删");
+            }
+        }));
+        b.addView(AuroraUi.text(this,
+                "上游的双击 / 音量键 / 双指 / 右侧菜单手势一个没删，"
+                        + "只是不再是唯一入口。提示条也已改成抽屉优先。",
+                11, AuroraUi.SUB, false));
+
+        // ③ 命令搜索
+        group(b, "🔎 命令搜索");
+        drawerSearch = new EditText(this);
+        drawerSearch.setHint("输关键字，如 磁盘 / 网络 / python");
+        drawerSearch.setTextColor(AuroraUi.TEXT);
+        drawerSearch.setHintTextColor(AuroraUi.SUB);
+        drawerSearch.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f);
+        drawerSearch.setBackgroundDrawable(AuroraUi.glass(AuroraUi.CARD_HI, AuroraUi.LINE,
+                AuroraUi.dp(this, 12), AuroraUi.dp(this, 1)));
+        drawerSearch.setPadding(AuroraUi.dp(this, 12), AuroraUi.dp(this, 10),
+                AuroraUi.dp(this, 12), AuroraUi.dp(this, 10));
+        b.addView(drawerSearch, AuroraUi.lp(this, 8));
+        drawerResults = new LinearLayout(this);
+        drawerResults.setOrientation(LinearLayout.VERTICAL);
+        b.addView(drawerResults);
+        drawerSearch.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int c, int d) {}
+            @Override public void onTextChanged(CharSequence s, int a, int c, int d) {}
+            @Override public void afterTextChanged(Editable e) { filterCommands(e.toString()); }
+        });
+        filterCommands("");
+
+        // ④ 主页面直达
+        group(b, "📄 主页面");
+        String[] main = {"⌂ 总览", "❯ 终端", "✚ 插件", "✦ 扩展", "ⓘ 关于"};
+        for (int i = 0; i < main.length; i++) {
+            final int idx = i;
+            b.addView(item(main[i], "切到第 " + (i + 1) + " 页", new View.OnClickListener() {
+                @Override public void onClick(View v) { gotoPage(idx); }
+            }));
+        }
+
+        // ⑤ 上游功能直达（类名逐字取自上游 Manifest）
+        group(b, "⚙ 上游原版功能（一个没删）");
+        String[] un = {
+                "设置", "app.activities.SettingsActivity",
+                "ZeroTermux 设置", "zerocore.settings.ZeroTermuxSettingsActivity",
+                "菜单设置", "zerocore.settings.MenuSettingsActivity",
+                "X11 图形设置", "zerocore.settings.ZeroTermuxX11Settings",
+                "容器 / Linux 发行版", "zerocore.settings.ContainerSettingsMainActivity",
+                "更换软件源", "zerocore.settings.MenuUpdateSourceActivity",
+                "在线脚本", "zerocore.settings.ZTOnlineServerActivity",
+                "关于 ZeroTermux", "zerocore.settings.ZTAboutActivity",
+                "首次初始化 / 引导页", "zerocore.guide.TermuxGuideActivity",
+        };
+        for (int i = 0; i < un.length; i += 2) {
+            final String label = un[i];
+            final String cls = un[i + 1];
+            b.addView(item(label, cls.substring(cls.lastIndexOf('.') + 1),
+                    new View.OnClickListener() {
+                        @Override public void onClick(View v) { launchUpstream(cls, label); }
+                    }));
+        }
+
+        // ⑥ 底部说明
+        b.addView(AuroraUi.space(this, 8));
+        b.addView(AuroraUi.divider(this));
+        b.addView(AuroraUi.space(this, 8));
+        b.addView(AuroraUi.text(this,
+                "极光层只做图形化入口与配置写入；终端、备份恢复、容器、X11、"
+                        + "源切换等全部来自上游 ZeroTermux，原样可用。",
+                11, AuroraUi.SUB, false));
+    }
+
+    private void group(LinearLayout b, String title) {
+        TextView t = AuroraUi.text(this, title, 12, AuroraUi.BLUE, true);
+        t.setPadding(0, AuroraUi.dp(this, 12), 0, AuroraUi.dp(this, 6));
+        b.addView(t);
+    }
+
+    private View item(String title, String sub, View.OnClickListener l) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setBackgroundDrawable(AuroraUi.glass(AuroraUi.CARD_HI, AuroraUi.LINE,
+                AuroraUi.dp(this, 12), AuroraUi.dp(this, 1)));
+        int p = AuroraUi.dp(this, 12);
+        row.setPadding(p, AuroraUi.dp(this, 9), p, AuroraUi.dp(this, 9));
+        row.addView(AuroraUi.text(this, title, 13, AuroraUi.TEXT, true));
+        if (sub != null && sub.length() > 0) {
+            TextView s = AuroraUi.text(this, sub, 10, AuroraUi.SUB, false);
+            s.setPadding(0, AuroraUi.dp(this, 3), 0, 0);
+            row.addView(s);
+        }
+        AuroraUi.press(row);
+        row.setOnClickListener(l);
+        LinearLayout.LayoutParams lp = AuroraUi.lp(this, 6);
+        row.setLayoutParams(lp);
+        return row;
+    }
+
+    private void filterCommands(String q) {
+        if (drawerResults == null) return;
+        drawerResults.removeAllViews();
+        String key = q.trim().toLowerCase(Locale.US);
+        int shown = 0;
+        for (int i = 0; i < AuroraTools.SYS_NAMES.length && shown < 8; i++) {
+            String name = AuroraTools.SYS_NAMES[i];
+            String cmd = AuroraTools.SYS_CMDS[i];
+            if (key.length() > 0 && !name.toLowerCase(Locale.US).contains(key)
+                    && !cmd.toLowerCase(Locale.US).contains(key)) continue;
+            final int idx = i;
+            TextView chip = AuroraUi.chip(this, name);
+            chip.setTextColor(AuroraUi.MINT);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    closeDrawer();
+                    prefillAndRun(AuroraTools.SYS_CMDS[idx]);
+                }
+            });
+            drawerResults.addView(chip, AuroraUi.lp(this, 5));
+            shown++;
+        }
+        if (shown == 0) {
+            drawerResults.addView(AuroraUi.text(this, "（没匹配到，试试「网络」或「python」）",
+                    11, AuroraUi.SUB, false));
+        }
+    }
+
+    private void gotoPage(int i) {
+        closeDrawer();
+        select(i);
+    }
+
+    private void act(Class<?> cls) {
+        closeDrawer();
+        try { startActivity(new Intent(this, cls)); }
+        catch (Throwable t) { toast("打不开：" + t.getClass().getSimpleName()); }
+    }
+
+    private void launchUpstream(String cls, String label) {
+        closeDrawer();
+        try {
+            Intent i = new Intent();
+            i.setComponent(new ComponentName(getPackageName(), getPackageName() + "." + cls));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Throwable t) {
+            toast(label + " 打不开，可进完整终端从菜单进入（功能没删）");
+        }
+    }
+
+    private void toggleDrawer() {
+        if (drawerOpen) closeDrawer(); else openDrawer();
+    }
+
+    private void openDrawer() {
+        drawerOpen = true;
+        drawerOverlay.setVisibility(View.VISIBLE);
+        drawerPanel.setTranslationX(-drawerWidth);
+        drawerPanel.animate().translationX(0f).setDuration(220).start();
+    }
+
+    private void closeDrawer() {
+        if (!drawerOpen) return;
+        drawerOpen = false;
+        drawerPanel.animate().translationX(-drawerWidth).setDuration(180)
+                .withEndAction(new Runnable() {
+                    @Override public void run() {
+                        if (!drawerOpen) drawerOverlay.setVisibility(View.GONE);
+                    }
+                }).start();
     }
 
     private void applyFontScale(View v, float scale) {
@@ -305,6 +594,21 @@ public class AuroraHomeActivity extends Activity {
     private void buildOverview() {
         LinearLayout p = pages[0];
         final AuroraTools.Env e = AuroraTools.inspect(this);
+
+        // v1.0.5：新手第一眼就能看到入口
+        LinearLayout hero = AuroraUi.card(this);
+        hero.addView(AuroraUi.sectionRow(this, "🆕 第一次用？", "点这里 4 步上手"));
+        hero.addView(AuroraUi.text(this,
+                "不用记双击 / 音量键。点左上角 ☰ 打开抽屉，所有功能都有图形入口；"
+                        + "下面这张卡带你换源、装工具、看懂黑话。",
+                12, AuroraUi.SUB, false));
+        hero.addView(AuroraUi.space(this, 10));
+        TextView guideBtn = AuroraUi.button(this, "🆕 打开新手引导", true);
+        guideBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { act(AuroraGuideActivity.class); }
+        });
+        hero.addView(guideBtn);
+        p.addView(hero, AuroraUi.lp(this, 14));
 
         LinearLayout c = AuroraUi.card(this);
         c.addView(AuroraUi.sectionRow(this, "当前状态", "v" + AuroraTools.AURORA_VERSION));
@@ -1321,30 +1625,29 @@ public class AuroraHomeActivity extends Activity {
         c2.addView(AuroraUi.text(this,
                 "解除「不改上游」限制后，所有改动都落在 scripts/allowed_upstream_patches.txt "
                         + "白名单里，且只动元数据与视觉，任何类、方法、资源引用、功能入口都没删：\n\n"
-                        + "① build.gradle：versionCode 120 / versionName 1.0.4\n"
-                        + "② 5 个 values*/strings.xml：app_name + 提示文案\n"
+                        + "① build.gradle：versionCode 121 / versionName 1.0.5\n"
+                        + "② 5 个 values*/strings.xml：app_name + 抽屉优先提示文案\n"
                         + "③ AndroidManifest：application 的 icon / roundIcon\n"
                         + "④ activity_termux.xml：仅 double_tishi 提示 View 的位置与视觉\n"
                         + "⑤ layout_menu_all.xml / 额外键栏 XML：卡片与背景配色\n"
                         + "⑥ 新增 drawable/zt_hint_bg.xml（提示卡片底）\n"
-                        + "⑦ 引导页 LAUNCHER→DEFAULT、追加极光首页（早期版本）\n\n"
+                        + "⑦ 引导页 LAUNCHER→DEFAULT、追加极光首页 + 3 个图形化 Activity（早期版本）\n\n"
                         + "其余上游文件逐字未改，verify_upstream.py 逐项校验原始与允许后 hash。\n"
                         + "上游基线版本 " + AuroraModules.UPSTREAM_VERSION + " 如实保留。",
                 12, AuroraUi.SUB, false));
         p.addView(c2, AuroraUi.lp(this, 14));
 
         LinearLayout c4 = AuroraUi.card(this);
-        c4.addView(AuroraUi.sectionRow(this, "v1.0.4 更新记录", "本版"));
+        c4.addView(AuroraUi.sectionRow(this, "v1.0.5 更新记录", "本版"));
         c4.addView(AuroraUi.text(this,
-                "· 修复：Tab 扩到 5 格后「关于」页白屏（扩展/关于索引未后移）\n"
-                        + "· 原版终端提示改成顶部细条 + 短文案，不再盖住命令行代码\n"
-                        + "· 上游抽屉菜单与额外键栏受控美化（圆角/深蓝卡片/间距）\n"
-                        + "· 终端输出逐行着色：命令薄荷、错误红、成功绿、元数据蓝\n"
-                        + "· 顶部横滑快捷栏 10 条；速查 15→30 条按 5 组渲染\n"
-                        + "· 插件 16→32 项按 5 组；脚本库 6→10 段\n"
-                        + "· 输出保存到文件 / 分享 / 命令收藏 / 批量填历史\n"
-                        + "· 首次启动自动写推荐终端外观（已有配置绝不覆盖）\n"
-                        + "· 新增「每页仅赋值一次」断言，杜绝同类白屏回归",
+                "· 新增 ☰ 图形抽屉：主入口不再靠双击 / 音量键 / 双指手势\n"
+                        + "· 抽屉里直达 9 个上游原版 Activity（设置 / X11 / 容器 / 换源…），一个没删\n"
+                        + "· 新增 🆕 新手引导：4 步 + 一键配置 + 黑话对照表\n"
+                        + "· 新增 🎨 图形化终端外观：滑块 + 实时预览，替代手改 properties\n"
+                        + "· 新增 🧪 代码实验室：C / Python / Node / Shell 写完就跑，实探运行时\n"
+                        + "· 抽屉内命令搜索：30 条速查按关键字过滤，点结果直接执行\n"
+                        + "· 原双击对应的快捷栏 / 工具箱 / 文件浏览器全部有图形替代\n"
+                        + "· 上游提示文案改成抽屉优先；手势逻辑一行未动",
                 12, AuroraUi.SUB, false));
         p.addView(c4, AuroraUi.lp(this, 14));
 

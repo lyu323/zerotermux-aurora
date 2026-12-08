@@ -624,7 +624,7 @@
     <string name="获取线上">获取线上</string>
     <string name="线上脚本">线上脚本</string>
     <string name="本地脚本">本地脚本</string>
-    <string name="请双击命令窗口试试">提示：双击终端开快捷栏 · 音量键开菜单 · 双指单击开工具箱</string>
+    <string name="请双击命令窗口试试">提示：点左上角 ☰ 抽屉可开全部面板 · 双击 / 音量键等手势仍可用</string>
     <string name="ZeroTermux论坛">ZeroTermux论坛</string>
     <string name="Zero论坛">Zero论坛</string>
 

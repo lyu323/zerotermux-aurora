@@ -23,7 +23,7 @@ import java.util.Map;
 public final class AuroraModules {
 
     public static final String UPSTREAM_VERSION = "0.118.3.64";
-    static final String AURORA_VERSION = "1.0.4";
+    static final String AURORA_VERSION = "1.0.5";
 
     private AuroraModules() {}
 

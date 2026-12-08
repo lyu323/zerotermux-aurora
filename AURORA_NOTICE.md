@@ -53,3 +53,11 @@ App 内「关于 → 法律声明」按 GPLv3 要求展示了交互式声明。
 未使用其商标、应用商店条目或私有签名密钥；`phone.jks` 是上游自行公开在仓库中的文件。
 上游 README 的「仅供个人学习交流、不得商用」声明同样适用于本派生。
 不构成法律意见；授权疑问以上游仓库内 LICENSE 文件为准。
+
+
+## v1.0.5 说明
+
+本版新增 3 个极光自写 Activity 与一个图形抽屉，均为新增 Java 文件，
+`AndroidManifest.xml` 仅追加 3 条不带 LAUNCHER 的声明；上游 Java / Kotlin /
+资源引用与全部功能入口未改动、未删除。`doubleClicke()` 与 `DrawerConsumer`
+原样保留，双击等手势继续可用。GPL-3.0-only 授权与上游许可证声明适用范围不变。

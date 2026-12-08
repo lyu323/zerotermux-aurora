@@ -116,3 +116,20 @@ TermuxGuideActivity / shortcuts.xml 三个快捷方式 / 工具箱 / 文件浏�
 | `apply_v104_patches.py` | 幂等受控补丁；允许清单改为扫描全部与基线不同的文件 |
 
 上游 **2056 个文件逐字未改**，10 个受控改动全在白名单，功能入口零删除。
+
+
+## v1.0.5 增量
+
+| 范围 | 变化 |
+| --- | --- |
+| 新增 `AuroraGuideActivity.java` | 4 步新手引导 / 一键配置 / 黑话对照 / 术语边界 |
+| 新增 `AuroraLookActivity.java` | 图形化终端显示：5 滑块 + 实时预览 + 4 配色 + 应用/恢复默认 |
+| 新增 `AuroraLabActivity.java` | C/Python/Node/Shell 代码实验室，运行时实探，写脚本 + 真运行命令 |
+| `AuroraHomeActivity.java` | ☰ 图形抽屉（遮罩 / 左侧滑入 / 动画 / 返回键关闭）、命令搜索、9 个上游 Activity 直达、总览页新手卡、关于页记录 |
+| `app/build.gradle` | `versionCode 121` / `versionName "1.0.5"` |
+| `AndroidManifest.xml` | 追加 3 个极光 Activity（不带 LAUNCHER，单桌面入口不变） |
+| 5 个 `values*/strings.xml` | 提示文案改「抽屉优先」，仍注明双击等手势可用 |
+| `apply_v105_patches.py` | 幂等受控补丁，允许清单扫描全部与基线不同的文件 |
+| `assert_release.py` | 新增抽屉 / 3 个 Activity / 手势零删除 / 搜索等断言 |
+
+上游 **2056 个文件逐字未改**，10 个受控改动全在白名单，功能入口零删除。
