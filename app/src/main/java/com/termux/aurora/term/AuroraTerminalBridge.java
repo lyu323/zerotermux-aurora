@@ -100,6 +100,12 @@ public final class AuroraTerminalBridge {
         return c == null ? null : c.findViewWithTag(TAG_ROOT);
     }
 
+    /** v1.0.7：Activity 本身没有 findViewWithTag()，必须经 content View 查。 */
+    private static View findTagged(Activity a, Object tag) {
+        ViewGroup c = (ViewGroup) a.findViewById(android.R.id.content);
+        return c == null ? null : c.findViewWithTag(tag);
+    }
+
     // ---------------------------------------------------------------- ① 顶部状态条
     private static void addHud(final Activity a, final ViewGroup content) {
         SharedPreferences p = a.getSharedPreferences(PREF, Context.MODE_PRIVATE);
@@ -186,7 +192,7 @@ public final class AuroraTerminalBridge {
     private static void showHudAgain(Activity a) {
         a.getSharedPreferences(PREF, Context.MODE_PRIVATE)
                 .edit().putBoolean(KEY_HUD, true).apply();
-        View hud = a.findViewWithTag(TAG_HUD);
+        View hud = findTagged(a, TAG_HUD);
         if (hud != null) { hud.setVisibility(View.VISIBLE); toast(a, "状态条已开启"); }
         else toast(a, "状态条已开启，重进终端生效");
     }
@@ -195,7 +201,7 @@ public final class AuroraTerminalBridge {
         SharedPreferences p = a.getSharedPreferences(PREF, Context.MODE_PRIVATE);
         boolean on = !p.getBoolean(KEY_HUD, true);
         p.edit().putBoolean(KEY_HUD, on).apply();
-        View hud = a.findViewWithTag(TAG_HUD);
+        View hud = findTagged(a, TAG_HUD);
         if (hud != null) hud.setVisibility(on ? View.VISIBLE : View.GONE);
         toast(a, on ? "状态条已开启" : "状态条已隐藏");
     }
@@ -786,7 +792,7 @@ public final class AuroraTerminalBridge {
                 SharedPreferences pp = a.getSharedPreferences(PREF, Context.MODE_PRIVATE);
                 boolean on = !pp.getBoolean(KEY_FAB, true);
                 pp.edit().putBoolean(KEY_FAB, on).apply();
-                View fab = a.findViewWithTag(TAG_FAB);
+                View fab = findTagged(a, TAG_FAB);
                 if (fab != null) fab.setVisibility(on ? View.VISIBLE : View.GONE);
                 toast(a, on ? "悬浮球已显示" : "悬浮球已隐藏");
             }

@@ -198,6 +198,8 @@ def main():
     chk("Bridge 不再用 FrameLayout 浮层放 HUD",
         "content.addView(hud, lp)" not in bridge
         or "inserted = true" in bridge)
+    chk("Bridge 不再直接调 Activity.findViewWithTag（编译错误防回归）",
+        "a.findViewWithTag(" not in bridge and "findTagged(" in bridge)
     chk("Bridge 括号平衡", brace_depth(bridge) == 0, "depth=%d" % brace_depth(bridge))
     chk("Home 括号平衡", brace_depth(home) == 0, "depth=%d" % brace_depth(home))
     chk("Home 5 页各赋值一次",

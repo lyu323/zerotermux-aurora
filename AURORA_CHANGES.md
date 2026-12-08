@@ -164,3 +164,7 @@ TermuxGuideActivity / shortcuts.xml 三个快捷方式 / 工具箱 / 文件浏�
 | `assert_release.py` | 新增数组配对、配色 19 段、恶意模式零命中、状态条不遮挡等断言 |
 
 上游 **2055 个文件逐字未改**，11 个受控改动全在白名单，功能入口零删除。
+
+### v1.0.7 编译修正
+
+- CI 首轮报 `cannot find symbol`：误把 `findViewWithTag()` 当 Activity 方法调用（3 处）；改为经 `android.R.id.content` 的 View 查找，并在 `assert_release.py` 加防回归断言。

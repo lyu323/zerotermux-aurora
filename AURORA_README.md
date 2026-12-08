@@ -215,3 +215,5 @@ python3 scripts/verify_upstream.py
 
 > 说明：崩溃截图里「开发者群一(QQ):885832352」是上游 `ZTConstantConfig.java`
 > 自带的提示文案，不是极光层加的，不需要真的去加群。
+
+> 编译修正：`Activity` 没有 `findViewWithTag()`，状态条/悬浮球开关统一改走 content View 查找；断言已加防回归。
