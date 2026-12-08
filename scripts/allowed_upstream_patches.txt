@@ -1,7 +1,7 @@
 # v1.2.0 受控上游改动允许清单（扫描全部与基线不同的文件）
 # 原始SHA  允许后SHA  文件  说明
 
-8516d8b06cf335acb7c7bf81c7927731a29f59feaae98a4b4dc3a73997f2665b  a04d9c8af895295e85b828fd225d36f96115cb0109cdae53e299b355140d279b  app/build.gradle  versionCode 128 / versionName 1.1.1
+8516d8b06cf335acb7c7bf81c7927731a29f59feaae98a4b4dc3a73997f2665b  cf6303a03c49936a1c8646314bfcdfaa817490ab031a83f6fb5ce45aaf3d70b3  app/build.gradle  versionCode 128 / versionName 1.1.1
 e3c6afd8a510a74ff5afaa0c0bd0b65bd9c9dd864aab8bae2365bfeb53dfdc31  49eb45e0a14530983809370e8cdd47020f933f70a6e60ae576b9ebc82468e43c  app/src/main/AndroidManifest.xml  版本/名称/图标/单入口/提示条/抽屉键栏配色/3 个图形 Activity
 683f2427c6bbb400695a83e24fd05f4deca237ccc06010167353667c34b8966d  9c15d34eea1b5936d0edf8abfdaf2d2bf69adb8661786bb22a08a0d67e1c4db6  app/src/main/java/com/termux/app/TermuxActivity.java  onCreate 末尾纯追加 3 行（移除后 hash 等于上游基线）
 415eebf2d30a5be641f168657f16349ee52bda688805ee839ce706392e835e30  2016cb9a1573af42d604a7e94920dce50c657a8972bd525d15e8d4cfce37f1bc  app/src/main/java/com/termux/zerocore/view/BoomWindow.java  v1.2.0：空列表提示改窄条+点击收起（上游提示功能保留）
