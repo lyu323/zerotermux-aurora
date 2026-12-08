@@ -34,7 +34,7 @@ App 内「关于 → 法律声明」按 GPLv3 要求展示了交互式声明。
    - `AURORA_README.md` / `AURORA_CHANGES.md` / `AURORA_NOTICE.md`
    - `UPSTREAM_INTEGRITY.txt`
    - `scripts/verify_upstream.py` / `scripts/upstream_manifest_original.xml` / `scripts/zt_build.py`
-   - `.github/workflows/aurora-build.yml`
+   - `.github/workflows/aurora-build.yml` / `.github/workflows/deliver-apk.yml`
 
 ## 声明
 

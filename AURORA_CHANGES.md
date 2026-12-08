@@ -46,7 +46,7 @@
 | `app/src/main/java/com/termux/aurora/AuroraUi.java` | Aurora 视觉组件（纯代码，无 XML 布局） |
 | `app/src/main/java/com/termux/aurora/AuroraTools.java` | 环境体检、系统 Shell、命令/运行时速查表 |
 | `app/src/main/res/values/aurora_theme.xml` | `Theme.Aurora`（新 style，不覆盖上游任何 style） |
-| `.github/workflows/aurora-build.yml` | 独立 CI：编译 arm64 → 验签 → 发 Release |
+| `.github/workflows/aurora-build.yml` / `.github/workflows/deliver-apk.yml` | 独立 CI：编译 arm64 → 验签 → 发 Release |
 | `scripts/verify_upstream.py` | 完整性校验脚本 |
 | `scripts/upstream_manifest_original.xml` | 上游 Manifest 逐字副本，供校验比对 |
 | `UPSTREAM_INTEGRITY.txt` | 上游 2066 文件 SHA-256 清单 |

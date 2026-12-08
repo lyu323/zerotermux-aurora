@@ -23,6 +23,7 @@ ALLOW_ADDED = (
     "AURORA_",
     "UPSTREAM_INTEGRITY.txt",
     ".github/workflows/aurora-build.yml",
+    ".github/workflows/deliver-apk.yml",
 )
 
 
