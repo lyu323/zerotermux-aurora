@@ -37,7 +37,9 @@ jobs:
           fi
 
       - name: 构建时修补上游资源转义（仅 runner 副本，仓库源码不变）
-        run: python3 scripts/fix_build_resources.py
+        run: |
+          set -o pipefail
+          python3 scripts/fix_build_resources.py | tee patch.log
 
       - name: 编译 arm64 Debug APK
         run: |
@@ -53,12 +55,16 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 - <<'PY'
-          import json, re
+          import json, re, os
           lines = open('build.log', encoding='utf-8', errors='replace').read().splitlines()
           keys = re.compile(r'(error:|FAILURE:|What went wrong|Could not|does not|Caused by:|Execution failed|Exception|not found|No such|cannot find symbol|unresolved|Could not find)', re.I)
           picked = [l for l in lines if keys.search(l)][:45]
           tail = lines[-18:]
-          body = "## 构建失败摘要\n\n```\n" + "\n".join(picked) + "\n```\n\n<details><summary>日志尾部</summary>\n\n```\n" + "\n".join(tail) + "\n```\n</details>"
+          patch = open('patch.log', encoding='utf-8', errors='replace').read() if os.path.exists('patch.log') else '(无)'
+          body = ("## 构建失败摘要\n\n<details><summary>资源修补日志</summary>\n\n```\n"
+                  + patch + "\n```\n</details>\n\n```\n" + "\n".join(picked)
+                  + "\n```\n\n<details><summary>日志尾部</summary>\n\n```\n"
+                  + "\n".join(tail) + "\n```\n</details>")
           json.dump({"body": body}, open('comment.json','w'), ensure_ascii=False)
           PY
           curl -sS -X POST \
