@@ -614,11 +614,11 @@ public class AuroraHomeActivity extends Activity {
         LinearLayout termCard = AuroraUi.card(this);
         termCard.addView(AuroraUi.sectionRow(this, "⌨ 终端里的图形面板", "本版重点"));
         termCard.addView(AuroraUi.text(this,
-                "这一版没有再给你加新界面。显示调节、30 条命令、32 项插件、10 段脚本、"
-                        + "自定义命令、终端操作，全部搬进「完整终端」：\n"
+                "这一版没有再给你加新界面。七栏控制台（显示 / 命令 / 插件 / 脚本 / "
+                        + "工具 / 历史 / 设置）全部搬进「完整终端」：\n"
                         + "· 顶部状态条 + 右下角 ⚙ 悬浮球打开半屏控制台\n"
                         + "· 命令点一下直接注入当前会话执行，不是复制\n"
-                        + "· 图114 那个上游抽屉里也多了一张「极光终端图形面板」卡片",
+                        + "· 图114 那个上游抽屉里也多了一张「极光终端图形面板」卡片（6 个直达入口）",
                 12, AuroraUi.SUB, false));
         termCard.addView(AuroraUi.space(this, 10));
         TextView goTerm = AuroraUi.button(this, "▶ 进入完整终端（图形面板在里面）", true);
@@ -1645,7 +1645,7 @@ public class AuroraHomeActivity extends Activity {
         c2.addView(AuroraUi.text(this,
                 "解除「不改上游」限制后，所有改动都落在 scripts/allowed_upstream_patches.txt "
                         + "白名单里，且只动元数据与视觉，任何类、方法、资源引用、功能入口都没删：\n\n"
-                        + "① build.gradle：versionCode 123 / versionName 1.0.7\n"
+                        + "① build.gradle：versionCode 124 / versionName 1.0.8\n"
                         + "② 5 个 values*/strings.xml：app_name + 终端图形面板提示文案\n"
                         + "③ AndroidManifest：application 的 icon / roundIcon\n"
                         + "④ activity_termux.xml：仅 double_tishi 提示 View 的位置与视觉\n"
@@ -1658,16 +1658,17 @@ public class AuroraHomeActivity extends Activity {
         p.addView(c2, AuroraUi.lp(this, 14));
 
         LinearLayout c4 = AuroraUi.card(this);
-        c4.addView(AuroraUi.sectionRow(this, "v1.0.7 更新记录", "本版 · 修崩溃"));
+        c4.addView(AuroraUi.sectionRow(this, "v1.0.8 更新记录", "本版"));
         c4.addView(AuroraUi.text(this,
-                "· 修复崩溃：点配色第 3/4 套抛 ArrayIndexOutOfBounds\n"
-                        + "  （旧配色每段只有 17 字段却按 19 段取；现固定 19 段 + 全防御）\n"
-                        + "· 状态条不再盖住命令行：插进终端布局把内容自然下移，压到 4dp\n"
-                        + "· 终端控制台：命令搜索、字号 +/- 与持久化、记住上次 Tab\n"
-                        + "· 工具/包管理：一键修复 dpkg、官方换源、看当前源、复制诊断\n"
-                        + "· 如实说明「No mirror or mirror group selected」来自上游 termux-tools\n"
-                        + "· 悬浮球长按隐藏、状态条一键开关；修抽屉插卡索引与动画竞态\n"
-                        + "· 全量数组配对 / 越界 / 空指针排查 + 恶意代码审计（见 SECURITY_AUDIT.md）",
+                "· 控制台 5 栏 → 7 栏：新增「历史」「设置」\n"
+                        + "· 历史：自动记录注入过的命令（去重/上限 40），点一下重跑、长按菜单删除/复制\n"
+                        + "· 设置：执行二次确认、面板高度三档、悬浮球重置、配置备份恢复、本机环境信息\n"
+                        + "· 工具栏新增 14 个快捷按键与符号（Tab/Ctrl+C/D/Z/ESC/↑↓/管道/重定向等）\n"
+                        + "· 命令 / 插件 / 脚本 / 收藏项长按显示完整命令，避免误点\n"
+                        + "· 悬浮球改为长按拖动改位置并记住；返回键先收面板不退出终端\n"
+                        + "· 任一栏渲染异常只在该栏提示，不再抛回上游终端\n"
+                        + "· 安全审计复核：极光层仍 0 网络 / 0 外发 / 0 动态加载 / 0 新权限\n"
+                        + "· 上游 TermuxActivity 仍仅纯追加 1 行，移除后 hash = 上游基线",
                 12, AuroraUi.SUB, false));
         p.addView(c4, AuroraUi.lp(this, 14));
 

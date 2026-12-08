@@ -83,10 +83,10 @@ jobs:
           mkdir -p out
           APK=$(find app/build/outputs/apk -name "*.apk" | head -1)
           echo "源 APK: $APK"
-          cp "$APK" out/ZeroTermux-Aurora-v1.0.7-arm64.apk
+          cp "$APK" out/ZeroTermux-Aurora-v1.0.8-arm64.apk
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort | tail -1)
           if [ -n "$APKSIGNER" ]; then
-            "$APKSIGNER" verify --verbose out/ZeroTermux-Aurora-v1.0.7-arm64.apk
+            "$APKSIGNER" verify --verbose out/ZeroTermux-Aurora-v1.0.8-arm64.apk
           fi
           ls -lh out/
 
@@ -95,33 +95,36 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ZeroTermux-Aurora-APK
-          path: out/ZeroTermux-Aurora-v1.0.7-arm64.apk
+          path: out/ZeroTermux-Aurora-v1.0.8-arm64.apk
 
       - name: 发布 Release
         if: success()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES="基于 hanxinhao000/ZeroTermux 0.118.3.64 的图形增量层 v1.0.7。
-          本版为崩溃修复与全面排查版：
-          1) 修复点配色第 3/4 套时 colorsProps 的 ArrayIndexOutOfBoundsException
-             （旧配色每段 17 字段却按 19 段取；现固定 19 段 + idx clamp + hex 校验 + try 兜底）；
-          2) 顶部状态条改为插入终端布局、不再盖住命令行，压到 4dp；
-          3) 终端控制台新增命令搜索、字号 +/- 与持久化、记住上次 Tab；
-          4) 工具栏新增一键修复 dpkg / 官方换源 / 看当前源 / 复制诊断 / 状态条与悬浮球开关；
-          5) 如实说明 No mirror or mirror group selected 与 dpkg was interrupted 均来自上游环境，
-             不是本 App 崩溃；所有「已固定镜像」文案改为如实表述；
-          6) 全量数组配对、越界、空指针、反射、动画竞态排查；
-          7) 新增 SECURITY_AUDIT.md：极光层 0 网络 / 0 外发 / 0 动态加载 / 0 新权限 / 0 硬编码凭据。
-          图形化仍全部在完整终端内（顶部状态条 + 右下悬浮球 + 半屏 5 栏控制台 + 上游左抽屉卡片）。
-          TermuxActivity.onCreate 仅纯追加 1 行调用，移除后 SHA-256 等于上游基线；
-          上游 2055 个文件逐字未改，11 处受控改动全部在 allowed_upstream_patches.txt 白名单内。
+          NOTES="基于 hanxinhao000/ZeroTermux 0.118.3.64 的图形增量层 v1.0.8。
+          v1.0.8 在上一版修崩溃的基础上继续加功能与抠细节，全部仍装在「完整终端」内：
+          1) 控制台 5 栏 → 7 栏，横滑 Tab；新增「历史」栏（自动记录注入过的命令、
+             去重上限 40、点击重跑、长按菜单删除/复制/全文）；
+          2) 新增「设置」栏：执行二次确认开关、面板高度 50%/66%/85%、
+             悬浮球位置重置与显隐、字号复位、三份配置文件的备份/恢复/状态、
+             本机环境信息（纯 Java 读 /proc 与 StatFs，不联网不执行 shell）、重置偏好；
+          3) 工具栏新增 14 个快捷按键与符号（Tab / Ctrl+C/D/Z / ESC / 上下键 /
+             管道 / 重定向 / $PREFIX 等），点击直接送进当前会话；
+          4) 命令/插件/脚本/收藏项长按显示完整命令，避免名字截断后误点；
+          5) 悬浮球改长按拖动并记住位置；返回键先收面板不退出终端；
+             每栏渲染异常只在该栏提示并可重新加载，不再抛回上游；
+          6) 安全审计复核：极光层仍 0 网络请求 / 0 数据外发 / 0 动态加载 / 0 新权限 /
+             0 硬编码凭据；详见 SECURITY_AUDIT.md。
+          上游 TermuxActivity.onCreate 仅纯追加 1 行调用，移除后 SHA-256 等于上游基线；
+          2055 个上游文件逐字未改，11 处受控改动全部在白名单内，功能入口零删除。
+          图形化：顶部状态条 + 右下悬浮球 + 半屏 7 栏控制台 + 上游左抽屉 6 入口卡片。
           包名 com.termux、签名沿用上游 phone.jks：与上游 ZeroTermux 可直接覆盖升级；
-          与官方 Termux 同包名不同证书，装前需卸载官方版。
-          单一桌面 LAUNCHER；证书与上一版一致，可直接覆盖；arm64 单包，未做真机验证。"
-          if gh release view v1.0.7 >/dev/null 2>&1; then
-            gh release upload v1.0.7 out/ZeroTermux-Aurora-v1.0.7-arm64.apk --clobber
+          与官方 Termux 同包名不同证书，装前需卸载官方版。单一桌面 LAUNCHER；
+          证书与上一版一致可直接覆盖；arm64 单包，未做真机验证。"
+          if gh release view v1.0.8 >/dev/null 2>&1; then
+            gh release upload v1.0.8 out/ZeroTermux-Aurora-v1.0.8-arm64.apk --clobber
           else
-            gh release create v1.0.7 out/ZeroTermux-Aurora-v1.0.7-arm64.apk \
-              --title "极光 ZeroTermux v1.0.7 (arm64)" --notes "$NOTES" --target main
+            gh release create v1.0.8 out/ZeroTermux-Aurora-v1.0.8-arm64.apk \
+              --title "极光 ZeroTermux v1.0.8 (arm64)" --notes "$NOTES" --target main
           fi

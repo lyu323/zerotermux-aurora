@@ -168,3 +168,19 @@ TermuxGuideActivity / shortcuts.xml 三个快捷方式 / 工具箱 / 文件浏�
 ### v1.0.7 编译修正
 
 - CI 首轮报 `cannot find symbol`：误把 `findViewWithTag()` 当 Activity 方法调用（3 处）；改为经 `android.R.id.content` 的 View 查找，并在 `assert_release.py` 加防回归断言。
+
+
+## v1.0.8 增量
+
+| 范围 | 变化 |
+| --- | --- |
+| `AuroraModules.java` | 新增 `history/addHistory/removeHistory/clearHistory/historyBody/historyTime`、`auroraDir/historyFile/backupDir/backupConfig/restoreConfig/hasBackup/backupSummary`、`envInfo`（纯 Java 本地读取）、`copyFile/parseKb/humanB`；版本 1.0.8 |
+| `term/AuroraTerminalBridge.java` | TABS 5→7；新增 `fillHistory/historyMenu/fillSettings/updateConfirmLabel/refreshPanel/hintLong/sendSymbol/applyPanelHeight/panelFraction/findPanel/doInject`；`inject` 加二次确认+历史+防御；悬浮球拖动+位置记忆；返回键收面板；渲染容错；横滑 Tab + 标题；符号条 14 项；四处长按全文；抽屉卡片 6 入口 |
+| `AuroraHomeActivity.java` | 关于页 v1.0.8 记录；图形面板卡文案改七栏 |
+| `AuroraTools.java` | 版本 1.0.8 |
+| `app/build.gradle` | `versionCode 124` / `versionName "1.0.8"` |
+| `SECURITY_AUDIT.md` | 追加 v1.0.8 复核结论 |
+| `assert_release.py` | 新增 7 栏 / 历史 / 设置 / 备份 / 环境信息 / 二次确认 / 长按全文 / 渲染容错断言 |
+| CI | tag 与资产名同步 v1.0.8 |
+
+上游 **2055 个文件逐字未改**，11 个受控改动全在白名单，功能入口零删除。

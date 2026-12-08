@@ -1,9 +1,11 @@
 package com.termux.aurora.term;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
@@ -13,10 +15,13 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -46,7 +51,8 @@ import java.util.Locale;
  * 终端内新增四件东西：
  *  ① 顶部图形状态条（会话 / 架构 / 时钟 / ⚙ 入口）
  *  ② 右下常驻悬浮球
- *  ③ 可展开的半屏控制面板：显示 / 命令 / 插件 / 脚本 / 工具 五栏
+ *  ③ 可展开的半屏控制面板：显示 / 命令 / 插件 / 脚本 / 工具 / 历史 / 设置 七栏
+ *     （v1.0.8 新增「历史」「设置」：命令历史、配置备份、环境信息、偏好开关）
  *  ④ 上游左侧抽屉里追加一张「极光插件模块」卡片（图114 那个菜单里）
  *
  * 关键：命令/插件/脚本点击后，通过 TerminalView.sendTextToTerminal() 直接写入
@@ -63,8 +69,14 @@ public final class AuroraTerminalBridge {
     private static final String KEY_FAB = "fab_on";
     private static final String KEY_FONT = "font_sp";
     private static final String KEY_TAB = "last_tab";
+    private static final String KEY_CONFIRM = "confirm_run";
+    private static final String KEY_PANEL_H = "panel_h";     // 0=50% 1=66% 2=85%
+    private static final String KEY_FAB_X = "fab_x";
+    private static final String KEY_FAB_Y = "fab_y";
 
-    private static final String[] TABS = {"显示", "命令", "插件", "脚本", "工具"};
+    private static final String[] TABS = {
+            "显示", "命令", "插件", "脚本", "工具", "历史", "设置",
+    };
 
     private AuroraTerminalBridge() {}
 
@@ -220,26 +232,79 @@ public final class AuroraTerminalBridge {
         fab.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { toggle(a); }
         });
-        fab.setOnLongClickListener(new View.OnLongClickListener() {
-            @Override public boolean onLongClick(View v) {
-                boolean on = !pref.getBoolean(KEY_FAB, true);
-                pref.edit().putBoolean(KEY_FAB, on).apply();
-                v.setVisibility(on ? View.VISIBLE : View.GONE);
-                toast(a, on ? "悬浮球已显示" : "悬浮球已隐藏（「工具」栏可恢复）");
-                return true;
-            }
-        });
-        FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(
+        // v1.0.8：长按改为「拖动位置」，隐藏/恢复交给「工具」「设置」栏的开关，
+        // 避免长按事件与拖动互相抢。位置写进 SharedPreferences，重进终端仍记住。
+        final FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(
                 AuroraUi.dp(a, 44), AuroraUi.dp(a, 44),
                 Gravity.BOTTOM | Gravity.RIGHT);
-        flp.rightMargin = AuroraUi.dp(a, 12);
-        flp.bottomMargin = AuroraUi.dp(a, 96);   // 避开额外键栏与导航条
+        int sx = pref.getInt(KEY_FAB_X, -1);
+        int sy = pref.getInt(KEY_FAB_Y, -1);
+        flp.rightMargin = sx >= 0 ? sx : AuroraUi.dp(a, 12);
+        flp.bottomMargin = sy >= 0 ? sy : AuroraUi.dp(a, 96);
+        fab.setOnTouchListener(new View.OnTouchListener() {
+            private int downX, downY, downR, downB;
+            private boolean dragging;
+
+            @Override public boolean onTouch(View v, MotionEvent e) {
+                switch (e.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        downX = (int) e.getRawX();
+                        downY = (int) e.getRawY();
+                        downR = flp.rightMargin;
+                        downB = flp.bottomMargin;
+                        dragging = false;
+                        return false;   // 交给 View 处理点击
+                    case MotionEvent.ACTION_MOVE:
+                        int dx = downX - (int) e.getRawX();
+                        int dy = (int) e.getRawY() - downY;
+                        if (Math.abs(dx) + Math.abs(dy) > 12) {
+                            dragging = true;
+                            v.cancelLongPress();
+                        }
+                        if (dragging) {
+                            flp.rightMargin = Math.max(0, downR + dx);
+                            flp.bottomMargin = Math.max(0, downB - dy);
+                            v.setLayoutParams(flp);
+                            return true;
+                        }
+                        return false;
+                    case MotionEvent.ACTION_UP:
+                        if (dragging) {
+                            pref.edit()
+                                    .putInt(KEY_FAB_X, flp.rightMargin)
+                                    .putInt(KEY_FAB_Y, flp.bottomMargin)
+                                    .apply();
+                            toast(a, "悬浮球位置已记住");
+                            dragging = false;
+                            return true;   // 拖动结束不当成点击
+                        }
+                        return false;
+                    case MotionEvent.ACTION_CANCEL:
+                        dragging = false;
+                        return false;
+                }
+                return false;
+            }
+        });
         content.addView(fab, flp);
 
-        FrameLayout root = new FrameLayout(a);
+        final FrameLayout root = new FrameLayout(a);
         root.setTag(TAG_ROOT);
         root.setVisibility(View.GONE);
         root.setClickable(true);
+        // v1.0.8：面板打开时按系统返回键先收面板，不直接退出终端
+        root.setFocusableInTouchMode(true);
+        root.setOnKeyListener(new View.OnKeyListener() {
+            @Override public boolean onKey(View v, int code, KeyEvent e) {
+                if (code == KeyEvent.KEYCODE_BACK
+                        && e.getAction() == KeyEvent.ACTION_UP
+                        && v.getVisibility() == View.VISIBLE) {
+                    close(a);
+                    return true;
+                }
+                return false;
+            }
+        });
 
         View mask = new View(a);
         mask.setBackgroundColor(0xAA04070E);
@@ -250,7 +315,7 @@ public final class AuroraTerminalBridge {
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
 
-        LinearLayout panel = new LinearLayout(a);
+        final LinearLayout panel = new LinearLayout(a);
         panel.setTag("aurora_panel_box");
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setBackgroundDrawable(AuroraUi.glass(0xF80B1424, AuroraUi.MINT,
@@ -261,7 +326,9 @@ public final class AuroraTerminalBridge {
         LinearLayout head = AuroraUi.row(a);
         LinearLayout titles = new LinearLayout(a);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(AuroraUi.text(a, "⌨ 终端图形控制台", 16, AuroraUi.TEXT, true));
+        TextView title = AuroraUi.text(a, "⌨ 终端图形控制台", 16, AuroraUi.TEXT, true);
+        title.setTag("aurora_panel_title");
+        titles.addView(title);
         titles.addView(AuroraUi.text(a,
                 "命令直接注入当前会话 · 不是另一个界面", 10, AuroraUi.SUB, false));
         head.addView(titles, new LinearLayout.LayoutParams(0,
@@ -275,9 +342,12 @@ public final class AuroraTerminalBridge {
         panel.addView(head);
         panel.addView(AuroraUi.space(a, 8));
 
+        // v1.0.8：7 栏放一行太挤，套 HorizontalScrollView 横滑；tag 仍可直接找到
+        HorizontalScrollView tabScroll = new HorizontalScrollView(a);
+        tabScroll.setHorizontalScrollBarEnabled(false);
+        tabScroll.setFillViewport(true);
         final LinearLayout tabRow = AuroraUi.row(a);
         tabRow.setTag("aurora_tab_row_holder");
-        final TextView[] tabViews = new TextView[TABS.length];
         for (int i = 0; i < TABS.length; i++) {
             final int idx = i;
             TextView t = AuroraUi.chip(a, TABS[i], i == 0);
@@ -285,13 +355,15 @@ public final class AuroraTerminalBridge {
             t.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { switchTab(a, panel, idx); }
             });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
-                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    AuroraUi.dp(a, 62), LinearLayout.LayoutParams.WRAP_CONTENT);
             if (i > 0) lp.leftMargin = AuroraUi.dp(a, 4);
             tabRow.addView(t, lp);
-            tabViews[i] = t;
         }
-        panel.addView(tabRow, AuroraUi.lp(a, 8));
+        tabScroll.addView(tabRow, new HorizontalScrollView.LayoutParams(
+                HorizontalScrollView.LayoutParams.WRAP_CONTENT,
+                HorizontalScrollView.LayoutParams.WRAP_CONTENT));
+        panel.addView(tabScroll, AuroraUi.lp(a, 8));
 
         final ScrollView bodyScroll = new ScrollView(a);
         bodyScroll.setTag("aurora_panel_body");
@@ -308,7 +380,8 @@ public final class AuroraTerminalBridge {
 
         FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
-                (int) (a.getResources().getDisplayMetrics().heightPixels * 0.66f),
+                (int) (a.getResources().getDisplayMetrics().heightPixels
+                        * panelFraction(pref.getInt(KEY_PANEL_H, 1))),
                 Gravity.BOTTOM);
         root.addView(panel, plp);
         content.addView(root, new FrameLayout.LayoutParams(
@@ -320,10 +393,17 @@ public final class AuroraTerminalBridge {
         switchTab(a, panel, (last < 0 || last >= TABS.length) ? 0 : last);
     }
 
-    private static void switchTab(Activity a, LinearLayout panel, int idx) {
+    private static void switchTab(final Activity a, final LinearLayout panel, int idx) {
         final int safe = (idx < 0 || idx >= TABS.length) ? 0 : idx;
         a.getSharedPreferences(PREF, Context.MODE_PRIVATE)
                 .edit().putInt(KEY_TAB, safe).apply();
+
+        // 标题显示当前栏名，7 栏时不容易迷路
+        try {
+            TextView title = (TextView) panel.findViewWithTag("aurora_panel_title");
+            if (title != null) title.setText("⌨ 终端图形控制台 · " + TABS[safe]);
+        } catch (Throwable ignored) {}
+
         LinearLayout tabRow = (LinearLayout) panel.findViewWithTag("aurora_tab_row_holder");
         ViewGroup tr = tabRow != null ? tabRow : findTabRow(panel);
         if (tr != null) {
@@ -345,20 +425,63 @@ public final class AuroraTerminalBridge {
             body = sv == null ? null : (LinearLayout) sv.findViewWithTag("aurora_panel_content");
         }
         if (body == null) return;
-        body.removeAllViews();
-        switch (safe) {
-            case 0: fillDisplay(a, body); break;
-            case 1: fillCommands(a, body); break;
-            case 2: fillPlugins(a, body); break;
-            case 3: fillScripts(a, body); break;
-            default: fillTools(a, body); break;
+        final LinearLayout target = body;
+        target.removeAllViews();
+        // v1.0.8：任意一栏渲染异常都只在这一栏显示错误，绝不把崩溃抛回上游终端
+        try {
+            switch (safe) {
+                case 0: fillDisplay(a, target); break;
+                case 1: fillCommands(a, target); break;
+                case 2: fillPlugins(a, target); break;
+                case 3: fillScripts(a, target); break;
+                case 4: fillTools(a, target); break;
+                case 5: fillHistory(a, target); break;
+                case 6: fillSettings(a, target); break;
+                default: fillDisplay(a, target); break;
+            }
+        } catch (Throwable t) {
+            target.removeAllViews();
+            target.addView(AuroraUi.text(a,
+                    "这一栏渲染失败（终端不受影响）：" + t.getClass().getSimpleName(),
+                    11, AuroraUi.SUB, false));
+            TextView retry = AuroraUi.button(a, "↻ 重新加载本栏", true);
+            retry.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { switchTab(a, panel, safe); }
+            });
+            target.addView(retry);
         }
+        // 切栏后回到顶部
+        try {
+            ScrollView sv = (ScrollView) panel.findViewWithTag("aurora_panel_body");
+            if (sv != null) sv.scrollTo(0, 0);
+        } catch (Throwable ignored) {}
+    }
+
+    private static float panelFraction(int hp) {
+        return hp == 0 ? 0.50f : (hp == 2 ? 0.85f : 0.66f);
+    }
+
+    private static void applyPanelHeight(Activity a, View panel, int hp) {
+        if (panel == null) return;
+        try {
+            ViewGroup.LayoutParams lp = panel.getLayoutParams();
+            lp.height = (int) (a.getResources().getDisplayMetrics().heightPixels
+                    * panelFraction(hp));
+            panel.setLayoutParams(lp);
+        } catch (Throwable ignored) {}
+    }
+
+    private static LinearLayout findPanel(Activity a) {
+        View root = findRoot(a);
+        if (root == null) return null;
+        View v = root.findViewWithTag("aurora_panel_box");
+        return v instanceof LinearLayout ? (LinearLayout) v : null;
     }
 
     private static LinearLayout findTabRow(LinearLayout panel) {
         View tagged = panel.findViewWithTag("aurora_tab_row_holder");
         if (tagged instanceof LinearLayout) return (LinearLayout) tagged;
-        return null;   // v1.0.7：不再靠 childCount 猜，避免误伤其它行
+        return null;   // 不再靠 childCount 猜，避免误伤其它行
     }
 
     // ---------------------------------------------------------------- 显示栏（真·图形化终端）
@@ -567,6 +690,7 @@ public final class AuroraTerminalBridge {
                         inject(a, AuroraTools.SYS_CMDS[idx]);
                     }
                 });
+                hintLong(a, chip, AuroraTools.SYS_CMDS[idx]);
                 box.addView(chip, AuroraUi.lp(a, 6));
                 shown++;
             }
@@ -598,6 +722,7 @@ public final class AuroraTerminalBridge {
                             inject(a, AuroraModules.PLUGIN_CMDS[idx]);
                         }
                     });
+                    hintLong(a, chip, AuroraModules.PLUGIN_CMDS[idx]);
                     LinearLayout.LayoutParams lp = half(a);
                     if (k == 0) lp.rightMargin = AuroraUi.dp(a, 6);
                     line.addView(chip, lp);
@@ -641,6 +766,8 @@ public final class AuroraTerminalBridge {
                         inject(a, "sh ~/" + rel);
                     }
                 });
+                hintLong(a, chip, AuroraModules.SCRIPT_NAMES[idx]
+                        + " → ~/aurora-scripts/");
                 LinearLayout.LayoutParams lp = half(a);
                 if (k == 0) lp.rightMargin = AuroraUi.dp(a, 6);
                 line.addView(chip, lp);
@@ -667,6 +794,24 @@ public final class AuroraTerminalBridge {
             r0.addView(t, quarter(a));
         }
         b.addView(r0, AuroraUi.lp(a, 8));
+
+        // v1.0.8：常用按键与符号，一点直接送进当前会话（不带回车）
+        b.addView(section(a, "◈ 快捷按键与符号", "直接送入当前会话，不自动回车"));
+        String[] syms = {"Tab", "⌃C", "⌃D", "⌃Z", "ESC", "↑", "↓", "|",
+                ">", "&&", "$PREFIX", "~", "/", "#"};
+        for (int i = 0; i < syms.length; i += 4) {
+            LinearLayout line = AuroraUi.row(a);
+            for (int k = 0; k < 4 && i + k < syms.length; k++) {
+                final String sym = syms[i + k];
+                TextView t = AuroraUi.chip(a, sym);
+                t.setGravity(Gravity.CENTER);
+                t.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { sendSymbol(a, sym); }
+                });
+                line.addView(t, quarter(a));
+            }
+            b.addView(line, AuroraUi.lp(a, 6));
+        }
 
         b.addView(section(a, "◈ 原双击功能 · 终端里点", "手势一个没删"));
         LinearLayout r1 = AuroraUi.row(a);
@@ -741,6 +886,7 @@ public final class AuroraTerminalBridge {
                     chip.setOnClickListener(new View.OnClickListener() {
                         @Override public void onClick(View v) { inject(a, cmd); }
                     });
+                    hintLong(a, chip, cmd);
                     LinearLayout.LayoutParams lp = half(a);
                     if (k == 0) lp.rightMargin = AuroraUi.dp(a, 6);
                     line.addView(chip, lp);
@@ -844,6 +990,266 @@ public final class AuroraTerminalBridge {
         b.addView(mono);
     }
 
+    // ---------------------------------------------------------------- ⑥ 历史栏（v1.0.8）
+    private static void fillHistory(final Activity a, LinearLayout b) {
+        final ArrayList<String> lines = AuroraModules.history(a);
+        b.addView(section(a, "◈ 最近注入的命令",
+                lines.size() + " 条 · 点一下重跑，长按看全文/删除"));
+
+        LinearLayout ops = AuroraUi.row(a);
+        TextView refresh = AuroraUi.button(a, "↻ 刷新", false);
+        TextView copyAll = AuroraUi.button(a, "📋 复制全部", false);
+        TextView clear = AuroraUi.button(a, "🧹 清空", false);
+        ops.addView(refresh, third(a)); ops.addView(copyAll, third(a));
+        ops.addView(clear, third(a));
+        refresh.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { refreshPanel(a, 5); }
+        });
+        copyAll.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                StringBuilder sb = new StringBuilder();
+                for (String x : AuroraModules.history(a))
+                    sb.append(AuroraModules.historyTime(x)).append("  ")
+                            .append(AuroraModules.historyBody(x)).append('\n');
+                if (sb.length() == 0) { toast(a, "历史为空"); return; }
+                copy(a, "history", sb.toString());
+                toast(a, "已复制全部历史");
+            }
+        });
+        clear.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                AuroraModules.clearHistory(a);
+                toast(a, "历史已清空");
+                refreshPanel(a, 5);
+            }
+        });
+        b.addView(ops, AuroraUi.lp(a, 8));
+
+        if (lines.isEmpty()) {
+            b.addView(AuroraUi.text(a,
+                    "（还没有记录。去「命令」「插件」「脚本」栏点任意一条，"
+                            + "注入过的命令会自动记在这里，最多 40 条、同命令去重）",
+                    11, AuroraUi.SUB, false));
+            return;
+        }
+        for (int i = 0; i < Math.min(lines.size(), 40); i++) {
+            final String ln = lines.get(i);
+            final String body = AuroraModules.historyBody(ln);
+            TextView chip = AuroraUi.chip(a,
+                    AuroraModules.historyTime(ln) + "  " + shortName(body));
+            chip.setGravity(Gravity.CENTER_VERTICAL);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { inject(a, body); }
+            });
+            chip.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override public boolean onLongClick(View v) {
+                    historyMenu(a, ln, body);
+                    return true;
+                }
+            });
+            b.addView(chip, AuroraUi.lp(a, 6));
+        }
+    }
+
+    private static void historyMenu(final Activity a, final String line, final String body) {
+        try {
+            new AlertDialog.Builder(a)
+                    .setTitle(body)
+                    .setItems(new String[]{"▶ 重新执行", "🗑 删除这条", "📋 复制命令"},
+                            new DialogInterface.OnClickListener() {
+                                @Override public void onClick(DialogInterface d, int which) {
+                                    if (which == 0) inject(a, body);
+                                    else if (which == 1) {
+                                        AuroraModules.removeHistory(a, line);
+                                        toast(a, "已删除");
+                                        refreshPanel(a, 5);
+                                    } else {
+                                        copy(a, "cmd", body);
+                                        toast(a, "已复制");
+                                    }
+                                }
+                            })
+                    .setNegativeButton("关闭", null)
+                    .show();
+        } catch (Throwable t) { toast(a, body); }
+    }
+
+    // ---------------------------------------------------------------- ⑦ 设置栏（v1.0.8）
+    private static void fillSettings(final Activity a, LinearLayout b) {
+        final SharedPreferences pref = a.getSharedPreferences(PREF, Context.MODE_PRIVATE);
+
+        b.addView(section(a, "◈ 执行安全", "默认直接执行；开了会先弹确认框"));
+        final TextView confirm = AuroraUi.button(a, "", false);
+        updateConfirmLabel(confirm, pref.getBoolean(KEY_CONFIRM, false));
+        confirm.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean on = !pref.getBoolean(KEY_CONFIRM, false);
+                pref.edit().putBoolean(KEY_CONFIRM, on).apply();
+                updateConfirmLabel(confirm, on);
+                toast(a, on ? "二次确认已开启" : "二次确认已关闭");
+            }
+        });
+        b.addView(confirm, AuroraUi.lp(a, 8));
+
+        b.addView(section(a, "◈ 面板高度", "立即生效，重进终端仍记住"));
+        LinearLayout hr = AuroraUi.row(a);
+        final String[] hn = {"50% 矮", "66% 标准", "85% 高"};
+        for (int i = 0; i < hn.length; i++) {
+            final int hp = i;
+            TextView t = AuroraUi.chip(a, hn[i]);
+            t.setGravity(Gravity.CENTER);
+            t.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    pref.edit().putInt(KEY_PANEL_H, hp).apply();
+                    applyPanelHeight(a, findPanel(a), hp);
+                    toast(a, "面板高度已设为 " + hn[hp]);
+                }
+            });
+            hr.addView(t, third(a));
+        }
+        b.addView(hr, AuroraUi.lp(a, 8));
+
+        b.addView(section(a, "◈ 悬浮球", "长按可拖动改位置；这里重置或显隐"));
+        LinearLayout fr = AuroraUi.row(a);
+        TextView resetPos = AuroraUi.button(a, "↺ 重置位置", false);
+        TextView toggleFab = AuroraUi.button(a, "◉ 显示/隐藏", false);
+        TextView resetFont = AuroraUi.button(a, "A 字号 14", false);
+        fr.addView(resetPos, third(a)); fr.addView(toggleFab, third(a));
+        fr.addView(resetFont, third(a));
+        resetPos.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                pref.edit().remove(KEY_FAB_X).remove(KEY_FAB_Y).apply();
+                toast(a, "位置已重置，重进终端生效");
+            }
+        });
+        toggleFab.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean on = !pref.getBoolean(KEY_FAB, true);
+                pref.edit().putBoolean(KEY_FAB, on).apply();
+                View fab = findTagged(a, TAG_FAB);
+                if (fab != null) fab.setVisibility(on ? View.VISIBLE : View.GONE);
+                toast(a, on ? "悬浮球已显示" : "悬浮球已隐藏");
+            }
+        });
+        resetFont.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                pref.edit().putInt(KEY_FONT, 14).apply();
+                applyFontSize(a, terminalView(a), 14);
+                toast(a, "字号已恢复 14sp");
+            }
+        });
+        b.addView(fr, AuroraUi.lp(a, 8));
+
+        b.addView(section(a, "◈ 配置备份 / 恢复",
+                "只备份三份配置文件，全在 App 私有目录"));
+        LinearLayout br = AuroraUi.row(a);
+        TextView doBackup = AuroraUi.button(a, "💾 备份", true);
+        TextView doRestore = AuroraUi.button(a, "♻ 恢复", false);
+        TextView status = AuroraUi.button(a, "📋 状态", false);
+        br.addView(doBackup, third(a)); br.addView(doRestore, third(a));
+        br.addView(status, third(a));
+        doBackup.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                toast(a, AuroraModules.backupConfig(a)
+                        ? "已备份到私有目录" : "备份失败（bootstrap 可能未解压）");
+            }
+        });
+        doRestore.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                toast(a, AuroraModules.restoreConfig(a)
+                        ? "已恢复，重进终端生效" : "没有找到备份，先点「备份」");
+            }
+        });
+        status.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                toast(a, AuroraModules.backupSummary(a));
+            }
+        });
+        b.addView(br, AuroraUi.lp(a, 6));
+        b.addView(AuroraUi.text(a, AuroraModules.backupSummary(a),
+                10, AuroraUi.SUB, false));
+
+        b.addView(section(a, "◈ 本机环境（纯本地读取）", "不联网、不执行 shell、不读隐私"));
+        final TextView env = AuroraUi.mono(a, AuroraModules.envInfo(a), 10, AuroraUi.TEXT);
+        env.setPadding(AuroraUi.dp(a, 12), AuroraUi.dp(a, 12),
+                AuroraUi.dp(a, 12), AuroraUi.dp(a, 12));
+        env.setBackgroundDrawable(AuroraUi.glass(AuroraUi.TERM_BG, AuroraUi.LINE,
+                AuroraUi.dp(a, 12), AuroraUi.dp(a, 1)));
+        b.addView(env, AuroraUi.lp(a, 6));
+        TextView envRefresh = AuroraUi.button(a, "↻ 刷新环境信息", false);
+        envRefresh.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                env.setText(AuroraModules.envInfo(a));
+            }
+        });
+        b.addView(envRefresh, AuroraUi.lp(a, 8));
+
+        b.addView(section(a, "◈ 重置", "只动极光层偏好，不碰上游任何配置"));
+        LinearLayout rr = AuroraUi.row(a);
+        TextView resetPrefs = AuroraUi.button(a, "↺ 重置偏好", false);
+        TextView clearHist = AuroraUi.button(a, "🧹 清空历史", false);
+        TextView gotoDiag = AuroraUi.button(a, "📋 诊断", false);
+        rr.addView(resetPrefs, third(a)); rr.addView(clearHist, third(a));
+        rr.addView(gotoDiag, third(a));
+        resetPrefs.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                pref.edit().clear().apply();
+                toast(a, "极光偏好已重置，重进终端生效（历史文件保留）");
+            }
+        });
+        clearHist.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                AuroraModules.clearHistory(a);
+                toast(a, "命令历史已清空");
+            }
+        });
+        gotoDiag.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { exportDiag(a); }
+        });
+        b.addView(rr, AuroraUi.lp(a, 8));
+
+        b.addView(section(a, "◈ 关于本图形层", "版本与来源"));
+        b.addView(AuroraUi.text(a,
+                "极光 " + AuroraTools.AURORA_VERSION
+                        + " · 上游 ZeroTermux " + AuroraModules.UPSTREAM_VERSION
+                        + "\n七栏控制台全部挂载在完整终端内；上游 "
+                        + "TermuxActivity 仅纯追加 1 行调用，移除后 SHA-256 等于上游基线。",
+                11, AuroraUi.SUB, false));
+    }
+
+    private static void updateConfirmLabel(TextView t, boolean on) {
+        t.setText(on ? "✓ 二次确认：已开启（点一下关闭）"
+                : "○ 二次确认：已关闭（点一下开启）");
+    }
+
+    private static void refreshPanel(Activity a, int tab) {
+        LinearLayout panel = findPanel(a);
+        if (panel != null) switchTab(a, panel, tab);
+    }
+
+    // ---------------------------------------------------------------- 通用小交互
+    /** 长按 chip 显示完整命令，避免名字被截断后不知道会执行什么。 */
+    private static void hintLong(final Activity a, View v, final String full) {
+        v.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View x) {
+                toast(a, full);
+                return true;
+            }
+        });
+    }
+
+    private static void sendSymbol(Activity a, String s) {
+        if ("⌃C".equals(s)) { ctrlC(a); return; }
+        if ("Tab".equals(s)) { raw(a, "\t"); return; }
+        if ("⌃D".equals(s)) { raw(a, String.valueOf((char) 4)); return; }
+        if ("⌃Z".equals(s)) { raw(a, String.valueOf((char) 26)); return; }
+        if ("ESC".equals(s)) { raw(a, String.valueOf((char) 27)); return; }
+        if ("↑".equals(s)) { raw(a, String.valueOf((char) 27) + "[A"); return; }
+        if ("↓".equals(s)) { raw(a, String.valueOf((char) 27) + "[B"); return; }
+        raw(a, s);
+        toast(a, "已送入 " + s);
+    }
+
     // ---------------------------------------------------------------- ④ 上游抽屉里追加卡片
     private static void addMenuCard(final Activity a) {
         try {
@@ -865,22 +1271,24 @@ public final class AuroraTerminalBridge {
             card.setPadding(AuroraUi.dp(a, 14), AuroraUi.dp(a, 12),
                     AuroraUi.dp(a, 14), AuroraUi.dp(a, 12));
             card.addView(AuroraUi.text(a, "✦ 极光终端图形面板", 15, AuroraUi.TEXT, true));
-            card.addView(AuroraUi.text(a, "显示 / 命令 / 插件 / 脚本，全在终端里",
+            card.addView(AuroraUi.text(a,
+                    "显示 / 命令 / 插件 / 脚本 / 历史 / 设置，全在终端里",
                     11, AuroraUi.SUB, false));
-            LinearLayout row = AuroraUi.row(a);
-            String[] ns = {"显示", "命令", "插件", "脚本"};
-            for (int i = 0; i < ns.length; i++) {
-                final int idx = i;
-                TextView t = AuroraUi.chip(a, ns[i]);
-                t.setGravity(Gravity.CENTER);
-                t.setOnClickListener(new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        open(a, idx == 0 ? 0 : idx == 1 ? 1 : idx == 2 ? 2 : 3);
-                    }
-                });
-                row.addView(t, quarter(a));
+            String[] ns = {"显示", "命令", "插件", "脚本", "历史", "设置"};
+            final int[] map = {0, 1, 2, 3, 5, 6};
+            for (int i = 0; i < ns.length; i += 3) {
+                LinearLayout row = AuroraUi.row(a);
+                for (int k = 0; k < 3 && i + k < ns.length; k++) {
+                    final int pos = i + k;
+                    TextView t = AuroraUi.chip(a, ns[pos]);
+                    t.setGravity(Gravity.CENTER);
+                    t.setOnClickListener(new View.OnClickListener() {
+                        @Override public void onClick(View v) { open(a, map[pos]); }
+                    });
+                    row.addView(t, third(a));
+                }
+                card.addView(row, AuroraUi.lp(a, 6));
             }
-            card.addView(row);
             box.addView(card, 0, AuroraUi.lp(a, 10));
         } catch (Throwable ignored) {
             // 反射失败也不影响上游菜单（原功能全在）
@@ -893,18 +1301,45 @@ public final class AuroraTerminalBridge {
         catch (Throwable t) { return null; }
     }
 
-    /** 把一条命令真正写进当前终端会话并执行。 */
-    private static void inject(Activity a, String cmd) {
-        TerminalView tv = terminalView(a);
-        if (tv != null) {
+    /** 把一条命令真正写进当前终端会话并执行（v1.0.8：可二次确认 + 自动记历史）。 */
+    private static void inject(final Activity a, String cmd) {
+        if (cmd == null) return;
+        final String clean = cmd.replace('\n', ' ').replace('\r', ' ').trim();
+        if (clean.length() == 0) { toast(a, "命令为空，已忽略"); return; }
+        if (clean.length() > 2048) { toast(a, "命令过长，已忽略"); return; }
+
+        boolean confirm = a.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+                .getBoolean(KEY_CONFIRM, false);
+        if (confirm) {
             try {
-                tv.sendTextToTerminal(cmd + "\n");
-                toast(a, "已执行 → " + shortName(cmd));
+                new AlertDialog.Builder(a)
+                        .setTitle("确认执行")
+                        .setMessage(clean)
+                        .setPositiveButton("▶ 执行", new DialogInterface.OnClickListener() {
+                            @Override public void onClick(DialogInterface d, int w) {
+                                doInject(a, clean);
+                            }
+                        })
+                        .setNegativeButton("取消", null)
+                        .show();
                 return;
             } catch (Throwable ignored) {}
         }
-        copy(a, "cmd", cmd);
-        toast(a, "终端视图暂不可用，已复制：" + cmd);
+        doInject(a, clean);
+    }
+
+    private static void doInject(Activity a, String clean) {
+        try { AuroraModules.addHistory(a, clean); } catch (Throwable ignored) {}
+        TerminalView tv = terminalView(a);
+        if (tv != null) {
+            try {
+                tv.sendTextToTerminal(clean + "\n");
+                toast(a, "已执行 → " + shortName(clean));
+                return;
+            } catch (Throwable ignored) {}
+        }
+        copy(a, "cmd", clean);
+        toast(a, "终端视图暂不可用，已复制：" + clean);
     }
 
     private static void raw(Activity a, String s) {
@@ -989,7 +1424,14 @@ public final class AuroraTerminalBridge {
         View root = findRoot(a);
         if (root == null) return;
         if (root.getVisibility() == View.VISIBLE) close(a);
-        else { root.setVisibility(View.VISIBLE); animatePanel(root); }
+        else {
+            root.setVisibility(View.VISIBLE);
+            root.requestFocus();
+            applyPanelHeight(a, root.findViewWithTag("aurora_panel_box"),
+                    a.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+                            .getInt(KEY_PANEL_H, 1));
+            animatePanel(root);
+        }
     }
 
     private static void animatePanel(View root) {

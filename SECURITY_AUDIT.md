@@ -104,3 +104,26 @@ python3 scripts/verify_upstream.py    # 上游 2055 文件逐字未改 + 11 处�
 
 上游：https://github.com/hanxinhao000/ZeroTermux （GPL-3.0-only，非盈利二次开发）
 本项目沿用 GPL-3.0-only，详见 `AURORA_NOTICE.md`。
+
+
+## v1.0.8 复核（新增功能后重扫）
+
+| 检查项 | 结果 |
+| --- | --- |
+| 极光层 8 个 Java 文件重新扫描 | 网络请求 API **0**、数据外发 API **0**、动态加载 **0**、加密混淆 **0** |
+| 硬编码凭据（`ghp_` / `github_pat_` / `AKIA` / PRIVATE KEY） | **0** |
+| 反射 | 仍只有 `addMenuCard()` 的 1 处 `getDeclaredField`，用途不变 |
+| 新增 Android API | `AlertDialog`（本地确认框）、`android.os.StatFs`（本地磁盘）、`MotionEvent` / `KeyEvent`（拖动与返回键）、`HorizontalScrollView`（布局）—— 均不涉及数据出 App |
+| 新增文件写入位置 | `getFilesDir()/home/aurora-data/history.txt` 与 `.../backup/*.properties|list`，**全部 App 私有目录**；不申请 `READ/WRITE_EXTERNAL_STORAGE`、不读剪贴板 |
+| 命令执行 | 仍全部由用户主动点击触发；新增的「快捷符号」只是把控制字符/符号送进当前会话，不启动进程 |
+| 权限 | 极光层仍 **0 项新增**；Manifest 里 27 项全部是上游既有 |
+
+结论不变：**未在极光新增层发现恶意代码**。上游 27 权限 / 155 域名 / 公开 `phone.jks`
+私钥仍是上游既有事实，不替上游背书。
+
+### 新增的崩溃防御
+- `inject()`：null / 空串 / >2048 字符一律忽略；二次确认弹窗失败时降级为直接执行
+- `switchTab()`：每栏渲染包 `try-catch`，异常只在该栏显示 + 重新加载按钮
+- `AuroraModules.colorsProps()`（v1.0.7 修复）继续保持 19 段 + idx clamp + hex 校验
+- 所有数组配对、GROUP_START 边界、反射失败静默、Handler 生命周期守卫照旧由
+  `assert_release.py` 每轮 CI 核验

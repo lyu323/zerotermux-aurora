@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""v1.0.7 交付前静态断言（CI 编译前调用，不依赖 Android SDK）。
+"""v1.0.8 交付前静态断言（CI 编译前调用，不依赖 Android SDK）。
 
 本版新增的硬校验：
   ① colorsProps 崩溃回归：4 套配色每段必须 19 个合法 hex，idx 全 clamp；
   ② 所有 *_NAMES / *_CMDS / *_BODIES 数组等长，GROUP_START 递增且不越界；
   ③ 极光层恶意模式零命中（网络/外发/动态加载/危险权限/硬编码凭据）；
   ④ 状态条插入终端布局而不是浮层覆盖；
-  ⑤ 上游 Java 零删除的数学证明（移除纯追加 3 行后 hash == 基线）。
+  ⑤ 上游 Java 零删除的数学证明（移除纯追加 3 行后 hash == 基线）；
+  ⑥ v1.0.8 新增 7 栏 / 历史 / 设置 / 备份 / 环境信息 / 二次确认 / 渲染容错。
 """
 from __future__ import annotations
 
@@ -181,10 +182,46 @@ def main():
     chk("硬编码凭据 0 命中",
         not re.search(r"ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}", blob))
     chk("安全审计报告存在", os.path.isfile(P("SECURITY_AUDIT.md")))
-    if os.path.isfile(P("SECURITY_AUDIT.md")):
-        sa = read("SECURITY_AUDIT.md")
-        chk("报告含结论与上游事实", "恶意代码" in sa and "27 个权限" in sa
-            and "155" in sa and "phone.jks" in sa)
+    sa = read("SECURITY_AUDIT.md") if os.path.isfile(P("SECURITY_AUDIT.md")) else ""
+    chk("报告含结论与上游事实", "恶意代码" in sa and "27 个权限" in sa
+        and "155" in sa and "phone.jks" in sa)
+
+    # ---------- ③b v1.0.8 新增功能 ----------
+    chk("TABS 7 栏",
+        '"显示", "命令", "插件", "脚本", "工具", "历史", "设置"' in bridge)
+    chk("switchTab 7 个 case",
+        all(("case %d:" % i) in bridge for i in range(7)))
+    chk("switchTab 渲染容错",
+        "这一栏渲染失败" in bridge and "重新加载本栏" in bridge)
+    for k in ("fillHistory(", "fillSettings(", "historyMenu(", "hintLong(",
+              "sendSymbol(", "applyPanelHeight(", "panelFraction(", "findPanel(",
+              "doInject(", "updateConfirmLabel(", "refreshPanel(",
+              "HorizontalScrollView", "setOnKeyListener", "OnTouchListener",
+              "AlertDialog.Builder", "KEY_CONFIRM", "KEY_PANEL_H",
+              "KEY_FAB_X", "requestFocus()", "cancelLongPress()"):
+        chk("Bridge 含 " + k, k in bridge)
+    for k in ("addHistory(", "removeHistory(", "clearHistory(",
+              "historyBody(", "historyTime(", "backupConfig(",
+              "restoreConfig(", "backupSummary(", "envInfo(",
+              '"home/aurora-data"', "/proc/meminfo", "android.os.StatFs"):
+        chk("Modules 含 " + k, k in mods)
+    chk("inject 二次确认",
+        "getBoolean(KEY_CONFIRM" in bridge and "setPositiveButton" in bridge
+        and "setNegativeButton" in bridge)
+    chk("inject 输入防御",
+        "clean.length() > 2048" in bridge and 'clean.length() == 0' in bridge)
+    chk("inject 自动记历史", "AuroraModules.addHistory(a, clean)" in bridge)
+    chk("抽屉卡片 6 入口",
+        '"显示", "命令", "插件", "脚本", "历史", "设置"' in bridge
+        and "final int[] map = {0, 1, 2, 3, 5, 6};" in bridge)
+    chk("快捷符号 14 项",
+        '"Tab", "⌃C", "⌃D", "⌃Z"' in bridge and '"$PREFIX"' in bridge)
+    chk("长按全文至少 4 处", bridge.count("hintLong(a, chip,") >= 4)
+    chk("备份不读剪贴板", "getPrimaryClip" not in mods and "getPrimaryClip" not in bridge)
+    chk("环境信息纯本地", "/proc/meminfo" in mods
+        and 'Runtime.getRuntime().exec' not in mods)
+    chk("安全报告含 v1.0.8 复核", "v1.0.8 复核" in sa)
+    chk("Home 卡片改七栏", "七栏控制台" in home)
 
     # ---------- ④ 终端图形层落点 ----------
     for k in ("activity_termux_content", "addView(hud, 0", "isFinishing()",
@@ -205,7 +242,7 @@ def main():
     chk("Home 5 页各赋值一次",
         sorted(int(x) for x in re.findall(r"LinearLayout p = pages\[(\d)\]", home))
         == [0, 1, 2, 3, 4])
-    chk("Home 有 v1.0.7 记录", "v1.0.7 更新记录" in home)
+    chk("Home 有 v1.0.8 记录", "v1.0.8 更新记录" in home)
     chk("源码如实说明 mirror 限制",
         "单写 sources.list" in home and "termux-change-repo" in home)
 
@@ -227,11 +264,11 @@ def main():
 
     # ---------- ⑥ 版本 / 单入口 / 名称 ----------
     g = read("app/build.gradle")
-    chk("versionCode 123", re.search(r"\n\s*versionCode 123\s*\n", g) is not None)
-    chk('versionName "1.0.7"', 'versionName "1.0.7"' in g)
+    chk("versionCode 124", re.search(r"\n\s*versionCode 124\s*\n", g) is not None)
+    chk('versionName "1.0.8"', 'versionName "1.0.8"' in g)
     chk("旧版本串不在 versionName",
         all(('versionName "%s"' % v) not in g
-            for v in ("0.118.3.64", "1.0.3", "1.0.4", "1.0.5", "1.0.6")))
+            for v in ("0.118.3.64", "1.0.3", "1.0.4", "1.0.5", "1.0.6", "1.0.7")))
     mani = read("app/src/main/AndroidManifest.xml")
     cm = re.sub(r"<!--.*?-->", "", mani, flags=re.S)
     acts = re.findall(r"<activity\s[^>]*>.*?</activity>", cm, re.S)
@@ -249,8 +286,8 @@ def main():
     for rel, val in name_targets.items():
         chk("app_name " + rel.split("/")[-2],
             '<string name="app_name">%s</string>' % val in read(rel))
-    chk("Tools 1.0.7", 'AURORA_VERSION = "1.0.7"' in tools)
-    chk("Modules 1.0.7", 'AURORA_VERSION = "1.0.7"' in mods)
+    chk("Tools 1.0.8", 'AURORA_VERSION = "1.0.8"' in tools)
+    chk("Modules 1.0.8", 'AURORA_VERSION = "1.0.8"' in mods)
     for p in ("app/src/main/AndroidManifest.xml",
               "app/src/main/res/layout/activity_termux.xml",
               "app/src/main/res/layout/layout_menu_all.xml",
@@ -272,10 +309,10 @@ def main():
     chk("3 个 shortcut 全保留",
         all(k in sh for k in ("new_session", "repair_mode", "settings")))
     for f in ("AURORA_README.md", "AURORA_CHANGES.md", "AURORA_NOTICE.md"):
-        chk("文档含 v1.0.7 " + f, "v1.0.7" in read(f))
+        chk("文档含 v1.0.8 " + f, "v1.0.8" in read(f))
     for f in (".github/workflows/aurora-build.yml", ".github/workflows/deliver-apk.yml"):
         c = read(f)
-        chk("CI 版本 v1.0.7 " + f, "v1.0.7" in c and "v1.0.6" not in c)
+        chk("CI 版本 v1.0.8 " + f, "v1.0.8" in c and "v1.0.7" not in c)
 
     print("静态断言 PASS = %d  FAIL = %d" % (len(ok), len(bad)))
     for b in bad:

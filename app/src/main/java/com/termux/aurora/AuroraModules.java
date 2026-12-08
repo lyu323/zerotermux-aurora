@@ -23,7 +23,7 @@ import java.util.Map;
 public final class AuroraModules {
 
     public static final String UPSTREAM_VERSION = "0.118.3.64";
-    static final String AURORA_VERSION = "1.0.7";
+    static final String AURORA_VERSION = "1.0.8";
 
     private AuroraModules() {}
 
@@ -404,5 +404,171 @@ public final class AuroraModules {
         String d = readText(sourcesFile(c), 4096);
         s.append(d == null ? "(无)\n" : d);
         return s.toString();
+    }
+
+    // ---------------- ⑤ v1.0.8 新增：历史 / 备份 / 环境信息 ----------------
+
+    /** 极光层自己的数据目录，全部在 App 私有 filesDir 下，不申请任何存储权限。 */
+    public static File auroraDir(Context c) {
+        return new File(filesDir(c), "home/aurora-data");
+    }
+
+    public static File historyFile(Context c) {
+        return new File(auroraDir(c), "history.txt");
+    }
+
+    public static File backupDir(Context c) {
+        return new File(auroraDir(c), "backup");
+    }
+
+    /** 每行格式：HH:mm\t命令。用制表符分隔，命令里的换行/制表符会被规范化。 */
+    public static ArrayList<String> history(Context c) {
+        ArrayList<String> l = new ArrayList<String>();
+        String raw = readText(historyFile(c), 65536);
+        if (raw == null) return l;
+        for (String line : raw.split("\n")) {
+            if (line.trim().length() > 0) l.add(line.trim());
+        }
+        return l;
+    }
+
+    public static String historyBody(String line) {
+        int i = line.indexOf('\t');
+        return i >= 0 ? line.substring(i + 1) : line;
+    }
+
+    public static String historyTime(String line) {
+        int i = line.indexOf('\t');
+        return i >= 0 ? line.substring(0, i) : "";
+    }
+
+    public static void addHistory(Context c, String cmd) {
+        if (cmd == null) return;
+        String clean = cmd.replace('\n', ' ').replace('\r', ' ')
+                .replace('\t', ' ').trim();
+        if (clean.length() == 0 || clean.length() > 512) return;
+        ArrayList<String> l = history(c);
+        ArrayList<String> out = new ArrayList<String>();
+        for (String x : l) {
+            if (!historyBody(x).equals(clean)) out.add(x);   // 同命令去重
+        }
+        out.add(0, new java.text.SimpleDateFormat("HH:mm",
+                java.util.Locale.CHINA).format(new java.util.Date())
+                + "\t" + clean);
+        while (out.size() > 40) out.remove(out.size() - 1);
+        StringBuilder sb = new StringBuilder();
+        for (String x : out) sb.append(x).append('\n');
+        writeText(historyFile(c), sb.toString());
+    }
+
+    public static void removeHistory(Context c, String line) {
+        ArrayList<String> l = history(c);
+        ArrayList<String> out = new ArrayList<String>();
+        for (String x : l) if (!x.equals(line)) out.add(x);
+        StringBuilder sb = new StringBuilder();
+        for (String x : out) sb.append(x).append('\n');
+        writeText(historyFile(c), sb.toString());
+    }
+
+    public static void clearHistory(Context c) {
+        writeText(historyFile(c), "");
+    }
+
+    /** 备份三份配置到私有目录；不读剪贴板、不写外部存储。 */
+    public static boolean backupConfig(Context c) {
+        if (!ensureDir(backupDir(c))) return false;
+        boolean ok = true;
+        ok &= copyFile(propsFile(c), new File(backupDir(c), "termux.properties"));
+        ok &= copyFile(colorsFile(c), new File(backupDir(c), "colors.properties"));
+        ok &= copyFile(sourcesFile(c), new File(backupDir(c), "sources.list"));
+        return ok;
+    }
+
+    public static boolean restoreConfig(Context c) {
+        File d = backupDir(c);
+        String p = readText(new File(d, "termux.properties"), 65536);
+        String col = readText(new File(d, "colors.properties"), 65536);
+        String src = readText(new File(d, "sources.list"), 65536);
+        if (p == null && col == null && src == null) return false;
+        boolean ok = true;
+        if (p != null) ok &= writeText(propsFile(c), p);
+        if (col != null) ok &= writeText(colorsFile(c), col);
+        if (src != null) ok &= writeText(sourcesFile(c), src);
+        return ok;
+    }
+
+    public static boolean hasBackup(Context c) {
+        return new File(backupDir(c), "termux.properties").isFile()
+                || new File(backupDir(c), "colors.properties").isFile();
+    }
+
+    public static String backupSummary(Context c) {
+        if (!hasBackup(c)) return "尚未备份";
+        return "已备份 · " + summarize(new File(backupDir(c), "termux.properties"))
+                + " · " + backupDir(c).getAbsolutePath();
+    }
+
+    private static boolean copyFile(File from, File to) {
+        String v = readText(from, 65536);
+        return writeText(to, v == null ? "" : v);
+    }
+
+    /** 纯 Java 读 /proc 与 StatFs，不执行 shell、不联网、不读隐私数据。 */
+    public static String envInfo(Context c) {
+        StringBuilder s = new StringBuilder();
+        try {
+            BufferedReader r = new BufferedReader(new InputStreamReader(
+                    new FileInputStream("/proc/meminfo"), Charset.forName("UTF-8")), 2048);
+            long total = 0, avail = 0;
+            String line;
+            while ((line = r.readLine()) != null) {
+                if (line.startsWith("MemTotal:")) total = parseKb(line);
+                else if (line.startsWith("MemAvailable:")) avail = parseKb(line);
+            }
+            r.close();
+            s.append("内存       ").append(avail / 1024).append(" / ")
+                    .append(total / 1024).append(" MB 可用\n");
+        } catch (Throwable t) {
+            s.append("内存       读取失败（不影响终端）\n");
+        }
+        try {
+            android.os.StatFs st = new android.os.StatFs(filesDir(c).getAbsolutePath());
+            long free = st.getAvailableBlocksLong() * st.getBlockSizeLong();
+            long all = st.getBlockCountLong() * st.getBlockSizeLong();
+            s.append("私有存储   ").append(humanB(free)).append(" / ")
+                    .append(humanB(all)).append(" 可用\n");
+        } catch (Throwable t) {
+            s.append("私有存储   读取失败\n");
+        }
+        try {
+            s.append("CPU 核数   ").append(Runtime.getRuntime().availableProcessors()).append('\n')
+                    .append("堆上限     ").append(humanB(Runtime.getRuntime().maxMemory())).append('\n')
+                    .append("Bootstrap  ").append(bootstrapReady(c) ? "✓ 已解压" : "✗ 未解压").append('\n')
+                    .append("配置       ")
+                    .append(propsFile(c).isFile() ? "✓" : "✗").append(" termux.properties  ")
+                    .append(colorsFile(c).isFile() ? "✓" : "✗").append(" colors.properties\n")
+                    .append("脚本目录   ")
+                    .append(scriptsDir(c).isDirectory() ? "✓" : "✗").append('\n')
+                    .append("上游基线   ").append(UPSTREAM_VERSION).append('\n')
+                    .append("极光版本   ").append(AURORA_VERSION).append('\n');
+        } catch (Throwable t) {
+            s.append("部分状态读取失败\n");
+        }
+        return s.toString();
+    }
+
+    private static long parseKb(String line) {
+        try {
+            String[] p = line.trim().split("\\s+");
+            return Long.parseLong(p[1]);
+        } catch (Throwable t) { return 0L; }
+    }
+
+    private static String humanB(long b) {
+        if (b <= 0) return "0 B";
+        if (b < 1024) return b + " B";
+        if (b < 1024L * 1024) return (b / 1024) + " KB";
+        if (b < 1024L * 1024 * 1024) return (b / 1024 / 1024) + " MB";
+        return (b / 1024 / 1024 / 1024) + " GB";
     }
 }
