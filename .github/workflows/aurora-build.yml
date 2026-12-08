@@ -83,10 +83,10 @@ jobs:
           mkdir -p out
           APK=$(find app/build/outputs/apk -name "*.apk" | head -1)
           echo "源 APK: $APK"
-          cp "$APK" out/ZeroTermux-Aurora-v1.0.9-arm64.apk
+          cp "$APK" out/ZeroTermux-Aurora-v1.1.0-arm64.apk
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort | tail -1)
           if [ -n "$APKSIGNER" ]; then
-            "$APKSIGNER" verify --verbose out/ZeroTermux-Aurora-v1.0.9-arm64.apk
+            "$APKSIGNER" verify --verbose out/ZeroTermux-Aurora-v1.1.0-arm64.apk
           fi
           ls -lh out/
 
@@ -95,40 +95,39 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ZeroTermux-Aurora-APK
-          path: out/ZeroTermux-Aurora-v1.0.9-arm64.apk
+          path: out/ZeroTermux-Aurora-v1.1.0-arm64.apk
 
       - name: 发布 Release
         if: success()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES="基于 hanxinhao000/ZeroTermux 0.118.3.64 的图形增量层 v1.0.9。
-          v1.0.9 重点：把命令行图形化 + 修图117 的真实问题，全部仍装在「完整终端」内。
-          1) 新增第 8 栏「表单」：pkg（安装/卸载/搜索/查看/更新/升级/清理）、
-             Python pip 装库、git clone、一键起服务（Python/PHP/BusyBox + 端口）、
-             路径操作（cd/ls/mkdir/cat/du）、自定义模板 {ARG} 替换；
-             填参数 → 实时预览 → 点执行，参数统一单引号包裹防注入，预览即所执行。
-          2) 修图117：Python 环境脚本去掉 pip install --upgrade pip
-             （Termux 的 pip 由 python-pip 包提供，明令禁止自升级，会报 Installing pip is forbidden）；
-             脚本文件名改纯 ASCII（aurora_06_python.sh），窄屏不再折行；
-             顶部状态条默认隐藏且压成 2dp 贴边细条，不再挤掉终端第一行；
-             显示栏加 10/14/18sp 三档字号预设，缓解大字折行。
-          3) 插件 32 → 56 项、5 → 8 组；新增 4 套一键组合安装；
-             新增「已装包」图形化读取：本地 dpkg-query 在子线程执行、结果直接显示在面板里，
-             不用敲命令、不联网、不写外部存储。
-          4) 悬浮球 44→38dp、透明度降低；8 栏横滑自动滚到选中项；
-             抽屉卡片 6 → 7 入口；每栏渲染异常仍只在该栏提示并可重新加载。
-          5) 安全审计复核：极光层仍 0 网络请求 / 0 数据外发 / 0 动态加载 / 0 新权限 /
-             0 硬编码凭据；新增的本地读取全部走 App 私有目录，详见 SECURITY_AUDIT.md。
+          NOTES="基于 hanxinhao000/ZeroTermux 0.118.3.64 的图形增量层 v1.1.0。
+          v1.1.0 重点：面板 UI 全面优化 + 第 9 栏「宏」，全部仍装在「完整终端」内。
+          1) 新增第 9 栏「宏」：多条命令用 ;; 串成一组，4 组内置（Python/Node 起步、
+             Git 提交、服务体检）+ 自定义新建/同名覆盖/删除/恢复内置，最多 24 组；
+             连跑前弹窗列出全部步骤确认，逐条走 inject()（自动记历史、可二次确认）。
+          2) UI 全面优化：分区标题统一套深色玻璃卡片；Tab 加薄荷指示条并随选中动画移动；
+             面板底部新增常驻操作条「⌃C 停止 / 清屏 / 复制屏 / 存屏 / 收起」不随内容滚动；
+             头部标题显示当前栏、副标题显示极光版本 + 上游版本 + 时间；
+             显示栏新增实时字号预览框（拖滑块立刻看到折行效果）；历史空状态改居中卡片。
+          3) 新增「本地包搜索」：子线程调本地 apt-cache 索引（不联网、不下载索引），
+             关键字单引号转义，结果直接显示在插件栏。
+          4) 新增「已生成脚本文件」列表：列出 ~/aurora-scripts/*.sh，
+             点运行、长按看内容 / 复制 / 删除；文件名做路径校验防越界。
+          5) 新增「💾 存屏」：把 TerminalView 可见文本存到私有 ~/aurora-logs/ 并复制；
+             设置栏新增环境变量速查卡与 printenv 排序查看。
+          6) 安全审计复核：极光层仍 0 网络请求 / 0 数据外发 / 0 动态加载 / 0 新权限 /
+             0 硬编码凭据；新增文件全部落 App 私有目录，详见 SECURITY_AUDIT.md。
           上游 TermuxActivity.onCreate 仅纯追加 1 行调用，移除后 SHA-256 等于上游基线；
           2055 个上游文件逐字未改，11 处受控改动全部在白名单内，功能入口零删除。
-          图形化：右下悬浮球 + 半屏 8 栏控制台 + 上游左抽屉 7 入口卡片。
+          图形化：右下悬浮球 + 半屏 9 栏控制台 + 上游左抽屉 8 入口卡片 + 底部常驻操作条。
           包名 com.termux、签名沿用上游 phone.jks：与上游 ZeroTermux 可直接覆盖升级；
           与官方 Termux 同包名不同证书，装前需卸载官方版。单一桌面 LAUNCHER；
           证书与上一版一致可直接覆盖；arm64 单包，未做真机验证。"
-          if gh release view v1.0.9 >/dev/null 2>&1; then
-            gh release upload v1.0.9 out/ZeroTermux-Aurora-v1.0.9-arm64.apk --clobber
+          if gh release view v1.1.0 >/dev/null 2>&1; then
+            gh release upload v1.1.0 out/ZeroTermux-Aurora-v1.1.0-arm64.apk --clobber
           else
-            gh release create v1.0.9 out/ZeroTermux-Aurora-v1.0.9-arm64.apk \
-              --title "极光 ZeroTermux v1.0.9 (arm64)" --notes "$NOTES" --target main
+            gh release create v1.1.0 out/ZeroTermux-Aurora-v1.1.0-arm64.apk \
+              --title "极光 ZeroTermux v1.1.0 (arm64)" --notes "$NOTES" --target main
           fi

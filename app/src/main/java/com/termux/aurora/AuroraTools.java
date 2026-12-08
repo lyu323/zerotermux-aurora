@@ -19,7 +19,7 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class AuroraTools {
 
-    public static final String AURORA_VERSION = "1.0.9";
+    public static final String AURORA_VERSION = "1.1.0";
     public static final String PREFIX = "/data/data/com.termux/files/usr";
 
     private AuroraTools() {}

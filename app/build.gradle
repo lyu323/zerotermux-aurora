@@ -130,8 +130,8 @@ android {
         // ZeroTermux modify {@
         // versionCode 118
         // versionName "0.118.0"
-        versionCode 125
-        versionName "1.0.9"
+        versionCode 126
+        versionName "1.1.0"
         // @}
         if (appVersionName) versionName = appVersionName
         validateVersionName(versionName)

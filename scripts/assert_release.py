@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""v1.0.9 交付前静态断言（CI 编译前调用，不依赖 Android SDK）。
+"""v1.1.0 交付前静态断言（CI 编译前调用，不依赖 Android SDK）。
 
 本版新增的硬校验：
   ① colorsProps 崩溃回归：4 套配色每段必须 19 个合法 hex，idx 全 clamp；
@@ -8,8 +8,8 @@
   ③ 极光层恶意模式零命中（网络/外发/动态加载/危险权限/硬编码凭据）；
   ④ 状态条插入终端布局而不是浮层覆盖；
   ⑤ 上游 Java 零删除的数学证明（移除纯追加 3 行后 hash == 基线）；
-  ⑥ v1.0.9 新增 8 栏「表单」/ 图形化命令 / 参数转义 / 56 插件 / 4 组合 /
-     图形化已装包 / 图117 的 pip 与折行修复 / HUD 默认隐藏。
+  ⑥ v1.1.0 新增第 9 栏「宏」/ 面板 UI 全面优化 / 本地包搜索 /
+     脚本文件管理 / 屏幕日志 / 环境速查。
 """
 from __future__ import annotations
 
@@ -194,10 +194,10 @@ def main():
         and "155" in sa and "phone.jks" in sa)
 
     # ---------- ③b v1.0.8 新增功能 ----------
-    chk("TABS 8 栏（含表单）",
-        '"工具", "历史", "设置", "表单"' in bridge)
-    chk("switchTab 8 个 case",
-        all(("case %d:" % i) in bridge for i in range(8)))
+    chk("TABS 9 栏（含表单与宏）",
+        '"设置", "表单", "宏"' in bridge)
+    chk("switchTab 9 个 case",
+        all(("case %d:" % i) in bridge for i in range(9)))
     chk("switchTab 渲染容错",
         "这一栏渲染失败" in bridge and "重新加载本栏" in bridge)
     for k in ("fillHistory(", "fillSettings(", "historyMenu(", "hintLong(",
@@ -218,17 +218,17 @@ def main():
     chk("inject 输入防御",
         "clean.length() > 2048" in bridge and 'clean.length() == 0' in bridge)
     chk("inject 自动记历史", "AuroraModules.addHistory(a, clean)" in bridge)
-    chk("抽屉卡片 7 入口",
-        '"脚本", "历史", "设置", "表单"' in bridge
-        and "final int[] map = {0, 1, 2, 3, 5, 6, 7};" in bridge)
+    chk("抽屉卡片 8 入口",
+        '"设置", "表单", "宏"' in bridge
+        and "final int[] map = {0, 1, 2, 3, 5, 6, 7, 8};" in bridge)
     chk("快捷符号 14 项",
         '"Tab", "⌃C", "⌃D", "⌃Z"' in bridge and '"$PREFIX"' in bridge)
     chk("长按全文至少 4 处", bridge.count("hintLong(a, chip,") >= 4)
     chk("备份不读剪贴板", "getPrimaryClip" not in mods and "getPrimaryClip" not in bridge)
     chk("环境信息纯本地", "/proc/meminfo" in mods
         and 'Runtime.getRuntime().exec' not in mods)
-    chk("安全报告含 v1.0.9 复核", "v1.0.9 复核" in sa)
-    chk("Home 卡片改八栏", "八栏控制台" in home)
+    chk("安全报告含 v1.1.0 复核", "v1.1.0 复核" in sa)
+    chk("Home 卡片改九栏", "九栏控制台" in home)
 
     # ---------- ③c v1.0.9 图形化命令 / 插件扩充 / 图117 修复 ----------
     for k in ("fillForms(", "private interface FormBuilder", "formInput(",
@@ -267,6 +267,47 @@ def main():
         installed_pkg_ok(mods))
     chk("安全报告含参数注入防护", "参数注入防护" in sa)
 
+    # ---------- ③d v1.1.0 UI 全面优化 + 宏 / 本地搜索 / 脚本文件 / 存屏 ----------
+    for k in ("fillMacros(", "runMacro(", "macroMenu(", "newMacroDialog(",
+              "saveScreenLog(", "searchPkgAsync(", "scriptFileMenu(",
+              "aurora_tab_indicator", "aurora_panel_footer", "aurora_panel_sub",
+              "aurora_font_demo", "AuroraModules.envCheat()",
+              "本地包搜索", "已生成脚本文件", "环境变量速查", "九栏控制台",
+              "setView(box)", "translationX(safe"):
+        chk("Bridge 含 " + k, k in bridge)
+    chk("section 卡片化", "section(Activity a, String title, String hint)" in bridge
+        and "r.setBackgroundDrawable(AuroraUi.glass(AuroraUi.CARD_HI" in bridge)
+    chk("底部常驻条 5 个动作",
+        '"⌃C 停止", "🧹 清屏", "📋 复制屏", "💾 存屏", "✕ 收起"' in bridge)
+    chk("Tab 指示条跟横滑一起滚",
+        "tabWrap.addView(indicator, ilp)" in bridge)
+    chk("显示栏字号预览同步",
+        'b.findViewWithTag("aurora_font_demo")' in bridge
+        and '((TextView) d).setTextSize' in bridge)
+    chk("fillDisplay 参数 final",
+        "fillDisplay(final Activity a, final LinearLayout b)" in bridge)
+    for k in ("MACRO_NAMES", "MACRO_BODIES", "macros(", "macroSteps(",
+              "addMacro(", "removeMacro(", "resetMacros(", "listScripts(",
+              "readScript(", "deleteScript(", "saveScreenLog(",
+              "searchPackages(", "envCheat(", "usr/bin/apt-cache",
+              "home/aurora-logs"):
+        chk("Modules 含 " + k, k in mods)
+    chk("宏 4 组 / 命令 4 组",
+        array_elements(mods, "MACRO_NAMES") == 4
+        and array_elements(mods, "MACRO_BODIES") == 4)
+    chk("宏分隔符 ;;", 'split(";;")' in mods)
+    chk("宏连跑前弹确认",
+        "将按顺序执行" in bridge and "setPositiveButton(\"▶ 连跑\"" in bridge)
+    chk("脚本文件名路径校验",
+        'name.indexOf("..") >= 0' in mods and "name.indexOf('/') >= 0" in mods)
+    chk("本地搜索不联网",
+        "usr/bin/apt-cache" in mods and "openConnection" not in mods)
+    chk("屏幕日志只写私有目录",
+        "home/aurora-logs" in mods and "getExternalStorage" not in mods)
+    chk("存屏不自动读屏",
+        "getVisibleTerminalText()" in bridge)
+    chk("安全报告含宏执行约束", "宏执行约束" in sa)
+
     # ---------- ④ 终端图形层落点 ----------
     for k in ("activity_termux_content", "addView(hud, 0", "isFinishing()",
               "isDestroyed()", "aurora_tab_row_holder", "KEY_FONT", "KEY_TAB",
@@ -286,7 +327,7 @@ def main():
     chk("Home 5 页各赋值一次",
         sorted(int(x) for x in re.findall(r"LinearLayout p = pages\[(\d)\]", home))
         == [0, 1, 2, 3, 4])
-    chk("Home 有 v1.0.9 记录", "v1.0.9 更新记录" in home)
+    chk("Home 有 v1.1.0 记录", "v1.1.0 更新记录" in home)
     chk("源码如实说明 mirror 限制",
         "单写 sources.list" in home and "termux-change-repo" in home)
 
@@ -308,11 +349,12 @@ def main():
 
     # ---------- ⑥ 版本 / 单入口 / 名称 ----------
     g = read("app/build.gradle")
-    chk("versionCode 125", re.search(r"\n\s*versionCode 125\s*\n", g) is not None)
-    chk('versionName "1.0.9"', 'versionName "1.0.9"' in g)
+    chk("versionCode 126", re.search(r"\n\s*versionCode 126\s*\n", g) is not None)
+    chk('versionName "1.1.0"', 'versionName "1.1.0"' in g)
     chk("旧版本串不在 versionName",
         all(('versionName "%s"' % v) not in g
-            for v in ("0.118.3.64", "1.0.3", "1.0.4", "1.0.5", "1.0.6", "1.0.7", "1.0.8")))
+            for v in ("0.118.3.64", "1.0.3", "1.0.4", "1.0.5", "1.0.6",
+                      "1.0.7", "1.0.8", "1.0.9")))
     mani = read("app/src/main/AndroidManifest.xml")
     cm = re.sub(r"<!--.*?-->", "", mani, flags=re.S)
     acts = re.findall(r"<activity\s[^>]*>.*?</activity>", cm, re.S)
@@ -330,8 +372,8 @@ def main():
     for rel, val in name_targets.items():
         chk("app_name " + rel.split("/")[-2],
             '<string name="app_name">%s</string>' % val in read(rel))
-    chk("Tools 1.0.9", 'AURORA_VERSION = "1.0.9"' in tools)
-    chk("Modules 1.0.9", 'AURORA_VERSION = "1.0.9"' in mods)
+    chk("Tools 1.1.0", 'AURORA_VERSION = "1.1.0"' in tools)
+    chk("Modules 1.1.0", 'AURORA_VERSION = "1.1.0"' in mods)
     for p in ("app/src/main/AndroidManifest.xml",
               "app/src/main/res/layout/activity_termux.xml",
               "app/src/main/res/layout/layout_menu_all.xml",
@@ -353,10 +395,10 @@ def main():
     chk("3 个 shortcut 全保留",
         all(k in sh for k in ("new_session", "repair_mode", "settings")))
     for f in ("AURORA_README.md", "AURORA_CHANGES.md", "AURORA_NOTICE.md"):
-        chk("文档含 v1.0.9 " + f, "v1.0.9" in read(f))
+        chk("文档含 v1.1.0 " + f, "v1.1.0" in read(f))
     for f in (".github/workflows/aurora-build.yml", ".github/workflows/deliver-apk.yml"):
         c = read(f)
-        chk("CI 版本 v1.0.9 " + f, "v1.0.9" in c and "v1.0.8" not in c)
+        chk("CI 版本 v1.1.0 " + f, "v1.1.0" in c and "v1.0.9" not in c)
 
     print("静态断言 PASS = %d  FAIL = %d" % (len(ok), len(bad)))
     for b in bad:

@@ -23,7 +23,7 @@ import java.util.Map;
 public final class AuroraModules {
 
     public static final String UPSTREAM_VERSION = "0.118.3.64";
-    static final String AURORA_VERSION = "1.0.9";
+    static final String AURORA_VERSION = "1.1.0";
 
     private AuroraModules() {}
 
@@ -474,6 +474,162 @@ public final class AuroraModules {
         } catch (Throwable t) {
             return null;
         }
+    }
+
+    // ---------------- ④c v1.1.0：宏 / 脚本文件 / 屏幕日志 / 本地包搜索 ----------------
+
+    /** 内置宏：一条 = 多条命令，用 ;; 分隔，按顺序逐条注入终端。 */
+    public static final String[] MACRO_NAMES = {
+            "Python 项目起步", "Node 项目起步", "Git 提交一波", "服务体检",
+    };
+    public static final String[] MACRO_BODIES = {
+            "mkdir -p ~/py && cd ~/py;;python --version;;python -m pip --version;;ls -la",
+            "mkdir -p ~/js && cd ~/js;;node --version;;npm --version;;ls -la",
+            "git status;;git add -A;;git commit -m 'aurora update';;git status",
+            "uptime;;df -h $PREFIX;;free -h 2>/dev/null || cat /proc/meminfo | head -5;;ip addr | grep inet",
+    };
+
+    public static File macroFile(Context c) {
+        return new File(auroraDir(c), "macros.txt");
+    }
+
+    /** 返回 "名称\t命令串" 行列表；文件不存在时给 4 个内置宏。 */
+    public static ArrayList<String> macros(Context c) {
+        ArrayList<String> out = new ArrayList<String>();
+        String raw = readText(macroFile(c), 65536);
+        if (raw == null) {
+            for (int i = 0; i < MACRO_NAMES.length && i < MACRO_BODIES.length; i++)
+                out.add(MACRO_NAMES[i] + "\t" + MACRO_BODIES[i]);
+            return out;
+        }
+        for (String line : raw.split("\n")) {
+            if (line.indexOf('\t') > 0) out.add(line.trim());
+        }
+        return out;
+    }
+
+    public static String macroName(String line) {
+        int i = line.indexOf('\t');
+        return i >= 0 ? line.substring(0, i) : line;
+    }
+
+    public static String macroBody(String line) {
+        int i = line.indexOf('\t');
+        return i >= 0 ? line.substring(i + 1) : "";
+    }
+
+    public static String[] macroSteps(String line) {
+        return macroBody(line).split(";;");
+    }
+
+    public static boolean addMacro(Context c, String name, String body) {
+        if (name == null || body == null) return false;
+        String n = name.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ').trim();
+        String v = body.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ').trim();
+        if (n.length() == 0 || n.length() > 40 || v.length() == 0 || v.length() > 1024)
+            return false;
+        ArrayList<String> l = macros(c);
+        boolean replaced = false;
+        for (int i = 0; i < l.size(); i++) {
+            if (macroName(l.get(i)).equals(n)) {
+                l.set(i, n + "\t" + v);
+                replaced = true;
+                break;
+            }
+        }
+        if (!replaced) l.add(0, n + "\t" + v);
+        while (l.size() > 24) l.remove(l.size() - 1);
+        return writeMacros(c, l);
+    }
+
+    public static boolean removeMacro(Context c, String line) {
+        ArrayList<String> l = macros(c);
+        ArrayList<String> out = new ArrayList<String>();
+        for (String x : l) if (!x.equals(line)) out.add(x);
+        return writeMacros(c, out);
+    }
+
+    public static boolean resetMacros(Context c) {
+        return writeText(macroFile(c), "");
+    }
+
+    private static boolean writeMacros(Context c, ArrayList<String> l) {
+        StringBuilder sb = new StringBuilder();
+        for (String x : l) sb.append(x).append('\n');
+        return writeText(macroFile(c), sb.toString());
+    }
+
+    /** 列出 ~/aurora-scripts/ 里的 .sh 文件（升序），不读外部存储。 */
+    public static String[] listScripts(Context c) {
+        File d = scriptsDir(c);
+        File[] fs = d.listFiles();
+        if (fs == null) return new String[0];
+        ArrayList<String> names = new ArrayList<String>();
+        for (File f : fs) {
+            if (f.isFile() && f.getName().endsWith(".sh")) names.add(f.getName());
+        }
+        java.util.Collections.sort(names);
+        return names.toArray(new String[0]);
+    }
+
+    public static String readScript(Context c, String name) {
+        if (name == null || name.indexOf('/') >= 0 || name.indexOf("..") >= 0
+                || !name.endsWith(".sh")) return null;
+        return readText(new File(scriptsDir(c), name), 16384);
+    }
+
+    public static boolean deleteScript(Context c, String name) {
+        if (name == null || name.indexOf('/') >= 0 || name.indexOf("..") >= 0
+                || !name.endsWith(".sh")) return false;
+        try { return new File(scriptsDir(c), name).delete(); }
+        catch (Throwable t) { return false; }
+    }
+
+    public static File logsDir(Context c) {
+        return new File(filesDir(c), "home/aurora-logs");
+    }
+
+    /** 把当前屏幕文本存到私有目录，返回文件名；不读剪贴板、不写外部存储。 */
+    public static String saveScreenLog(Context c, String text) {
+        if (text == null || text.length() == 0) return null;
+        if (!ensureDir(logsDir(c))) return null;
+        if (text.length() > 262144) text = text.substring(0, 262144);
+        String stamp = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss",
+                java.util.Locale.CHINA).format(new java.util.Date());
+        String name = "screen-" + stamp + ".txt";
+        if (!writeText(new File(logsDir(c), name), text)) return null;
+        return name;
+    }
+
+    /** v1.1.0：本地 apt 索引搜索，不联网；keyword 用单引号转义。 */
+    public static String searchPackages(Context c, String keyword) {
+        File bin = new File(filesDir(c), "usr/bin/apt-cache");
+        if (!bin.isFile()) return null;
+        String kw = (keyword == null ? "" : keyword)
+                .replace('\n', ' ').replace('\r', ' ').trim();
+        if (kw.length() == 0 || kw.length() > 60) return "";
+        String q = "'" + kw.replace("'", "'\\''") + "'";
+        String cmd = bin.getAbsolutePath() + " search " + q
+                + " 2>/dev/null | head -40";
+        try {
+            AuroraTools.Result r = AuroraTools.run(cmd, 8, null, null);
+            if (r == null || r.output == null) return null;
+            return r.output.trim();
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** 常见环境变量的图形化说明（不执行 shell，纯文本）。 */
+    public static String envCheat() {
+        return "$PREFIX     Termux 系统目录，等价于电脑的 /usr\n"
+                + "$HOME       你的家目录，脚本和项目放这里\n"
+                + "$PATH       可执行命令的查找路径\n"
+                + "$TMPDIR     临时目录，通常是 $PREFIX/tmp\n"
+                + "~ / $HOME  同一个地方；cd ~ 直接回家\n"
+                + "~/..        上一级；/ 是 Android 根，不是 Termux 根\n"
+                + "pkg         Termux 的 apt 封装，装软件用它\n"
+                + "proot-distro  在手机里跑完整 Linux 发行版\n";
     }
 
     // ---------------- ⑤ v1.0.8 新增：历史 / 备份 / 环境信息 ----------------

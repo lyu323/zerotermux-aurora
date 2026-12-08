@@ -199,3 +199,18 @@ TermuxGuideActivity / shortcuts.xml 三个快捷方式 / 工具箱 / 文件浏�
 | CI | tag、资产名、Release NOTES 同步 v1.0.9 |
 
 上游 **2055 个文件逐字未改**，11 个受控改动全在白名单，功能入口零删除。
+
+## v1.1.0 增量
+
+| 范围 | 变化 |
+| --- | --- |
+| `AuroraModules.java` | 新增 `MACRO_NAMES/MACRO_BODIES`、`macroFile/macros/macroName/macroBody/macroSteps/addMacro/removeMacro/resetMacros/writeMacros`、`listScripts/readScript/deleteScript`、`logsDir/saveScreenLog`、`searchPackages`（本地 apt-cache）、`envCheat`；版本 1.1.0 |
+| `term/AuroraTerminalBridge.java` | TABS 8→9；新增 `fillMacros/runMacro/macroMenu/newMacroDialog/saveScreenLog/searchPkgAsync/scriptFileMenu`；头部副标题动态化；Tab 指示条（放进 tabWrap 跟横滑一起滚）；底部常驻操作条；`section()` 卡片化；显示栏实时字号预览；历史空状态居中卡片；插件栏本地包搜索；脚本栏已生成文件列表；设置栏九栏文案 + 环境速查；抽屉卡片 8 入口；`fillDisplay` 参数 b 改 final |
+| `AuroraHomeActivity.java` | 关于页 v1.1.0 记录、九栏文案 |
+| `AuroraTools.java` | 版本 1.1.0 |
+| `app/build.gradle` | `versionCode 126` / `versionName "1.1.0"` |
+| `SECURITY_AUDIT.md` | 追加 v1.1.0 复核 |
+| `assert_release.py` | 9 栏 / 宏 / UI / 搜索 / 脚本列表 / 存屏 / 环境速查 等断言 |
+| CI | tag、资产名、Release NOTES 同步 v1.1.0 |
+
+上游 **2055 个文件逐字未改**，11 个受控改动全在白名单，功能入口零删除。

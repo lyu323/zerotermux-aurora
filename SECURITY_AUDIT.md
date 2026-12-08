@@ -147,3 +147,21 @@ python3 scripts/verify_upstream.py    # 上游 2055 文件逐字未改 + 11 处�
 ### 本版修掉的真实报错
 `pip install --upgrade pip` → Termux 报 `Installing pip is forbidden`；已从脚本库移除，
 改为安装 `python-pip` 包并只读版本号。详见 `AURORA_README.md` v1.0.9 段。
+
+## v1.1.0 复核（宏 / 本地搜索 / 屏幕日志 / UI 重做后重扫）
+
+| 检查项 | 结果 |
+| --- | --- |
+| 极光层 8 个 Java 文件重新扫描 | 网络请求 API **0**、数据外发 API **0**、动态加载 **0**、加密混淆 **0** |
+| 硬编码凭据 | **0** |
+| 反射 | 仍只有 `addMenuCard()` 的 1 处 `getDeclaredField` |
+| 新增 Android API | `ViewPropertyAnimator`（Tab 指示条）、`AlertDialog.setView`（新建宏对话框）、`Thread` + `runOnUiThread`（本地搜索）—— 均为本地 UI 与本地进程 |
+| 本地进程执行（新增） | `AuroraModules.searchPackages()` 调系统 `/system/bin/sh -c` 执行 `apt-cache search '<kw>' \| head -40`，**只读本地索引**、8 秒超时、不联网、不写外部存储；关键字单引号转义 |
+| **宏执行约束** | 连跑前 `AlertDialog` 列出全部步骤，用户点确认才逐条 `inject()`；每条仍走空串/2048 字符防御、可选二次确认、自动记历史 |
+| **路径校验** | `readScript/deleteScript` 拒绝含 `/`、`..` 或非 `.sh` 的名字，防越界删除；`addMacro` 限制名称 40 字符、命令串 1024 字符、最多 24 组 |
+| 新增文件写入 | `home/aurora-data/macros.txt`、`home/aurora-logs/screen-*.txt`（上限 256 KiB）、`home/aurora-scripts/*.sh` —— 全部 App 私有目录 |
+| 屏幕文本 | `getVisibleTerminalText()` 只用于用户主动点「复制屏 / 存屏」，不自动读取、不上传 |
+| 权限 | 极光层仍 **0 项新增**；Manifest 里 27 项全部是上游既有 |
+
+结论不变：**未在极光新增层发现恶意代码**。上游 27 权限 / 155 域名 /
+公开 `phone.jks` 私钥仍是上游既有事实，不替上游背书。

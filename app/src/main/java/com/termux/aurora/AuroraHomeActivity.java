@@ -614,8 +614,8 @@ public class AuroraHomeActivity extends Activity {
         LinearLayout termCard = AuroraUi.card(this);
         termCard.addView(AuroraUi.sectionRow(this, "⌨ 终端里的图形面板", "本版重点"));
         termCard.addView(AuroraUi.text(this,
-                "这一版没有再给你加新界面。八栏控制台（显示 / 命令 / 插件 / 脚本 / 工具 / "
-                        + "历史 / 设置 / 表单）全部搬进「完整终端」：\n"
+                "这一版没有再给你加新界面。九栏控制台（显示 / 命令 / 插件 / 脚本 / 工具 / 历史 / "
+                        + "设置 / 表单 / 宏）全部搬进「完整终端」：\n"
                         + "· 顶部状态条 + 右下角 ⚙ 悬浮球打开半屏控制台\n"
                         + "· 命令点一下直接注入当前会话执行，不是复制\n"
                         + "· 图114 那个上游抽屉里也多了一张「极光终端图形面板」卡片（6 个直达入口）",
@@ -1645,7 +1645,7 @@ public class AuroraHomeActivity extends Activity {
         c2.addView(AuroraUi.text(this,
                 "解除「不改上游」限制后，所有改动都落在 scripts/allowed_upstream_patches.txt "
                         + "白名单里，且只动元数据与视觉，任何类、方法、资源引用、功能入口都没删：\n\n"
-                        + "① build.gradle：versionCode 125 / versionName 1.0.9\n"
+                        + "① build.gradle：versionCode 126 / versionName 1.1.0\n"
                         + "② 5 个 values*/strings.xml：app_name + 终端图形面板提示文案\n"
                         + "③ AndroidManifest：application 的 icon / roundIcon\n"
                         + "④ activity_termux.xml：仅 double_tishi 提示 View 的位置与视觉\n"
@@ -1658,18 +1658,18 @@ public class AuroraHomeActivity extends Activity {
         p.addView(c2, AuroraUi.lp(this, 14));
 
         LinearLayout c4 = AuroraUi.card(this);
-        c4.addView(AuroraUi.sectionRow(this, "v1.0.9 更新记录", "本版"));
+        c4.addView(AuroraUi.sectionRow(this, "v1.1.0 更新记录", "本版"));
         c4.addView(AuroraUi.text(this,
-                "· 新增「表单」栏：pkg / pip / git / 起服务 / 路径 / 自定义模板"
-                        + " 全部图形化，填参数→看预览→点执行，不用手打命令行\n"
-                        + "· 参数统一单引号包裹，含 & | ; 也不会被 shell 拆开；预览即所执行\n"
-                        + "· 插件 32 → 56 项、5 → 8 组；新增 4 套一键组合安装\n"
-                        + "· 新增「已装包」图形化读取（本地 dpkg-query，不敲命令不联网）\n"
-                        + "· 修图117：Python 环境脚本去掉 pip 自升级（Termux 明令禁止）\n"
-                        + "· 脚本文件名改纯 ASCII，窄屏不再折行看着像命令被截断\n"
-                        + "· 顶部状态条默认隐藏、更薄贴边，不再挤掉终端第一行\n"
-                        + "· 显示栏加小/中/大三档字号预设（图117 字太大导致折行）\n"
-                        + "· 悬浮球缩小、8 栏横滑自动滚到选中项、抽屉卡片 7 入口\n"
+                "· 新增第 9 栏「宏」：多条命令用 ;; 串成一组，一键连跑；"
+                        + "4 组内置 + 自定义新建/删除/恢复，连跑前列出全部步骤确认\n"
+                        + "· 面板 UI 重做：分区标题卡片化、Tab 薄荷指示条、底部常驻操作条"
+                        + "（⌃C / 清屏 / 复制屏 / 存屏 / 收起）、标题显示版本与当前栏\n"
+                        + "· 显示栏加实时字号预览框，拖滑块立刻看到折行效果\n"
+                        + "· 新增「已装脚本文件」列表：点运行、长按看内容/复制/删除\n"
+                        + "· 新增「本地包搜索」：apt-cache 索引，不联网，结果直接显示\n"
+                        + "· 新增「💾 存屏」：当前屏幕文本存到私有 ~/aurora-logs/ 并复制\n"
+                        + "· 设置栏加环境变量速查卡与 printenv 排序查看\n"
+                        + "· 历史空状态改居中卡片，窄屏更易读\n"
                         + "· 上游 TermuxActivity 仍仅纯追加 1 行，移除后 hash = 上游基线",
                 12, AuroraUi.SUB, false));
         p.addView(c4, AuroraUi.lp(this, 14));
