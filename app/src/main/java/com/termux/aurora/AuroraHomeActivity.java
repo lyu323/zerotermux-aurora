@@ -57,7 +57,7 @@ public class AuroraHomeActivity extends Activity {
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(AuroraUi.BG);
-        root.setPadding(AuroraUi.dp(this, 16), AuroraUi.dp(this, 22),
+        root.setPadding(AuroraUi.dp(this, 16), statusBarHeight() + AuroraUi.dp(this, 14),
                 AuroraUi.dp(this, 16), AuroraUi.dp(this, 12));
 
         root.addView(appBar());
@@ -92,6 +92,11 @@ public class AuroraHomeActivity extends Activity {
         select(0);
     }
 
+    private int statusBarHeight() {
+        int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+        return id > 0 ? getResources().getDimensionPixelSize(id) : AuroraUi.dp(this, 24);
+    }
+
     // ---------------- 顶部 ----------------
     private View appBar() {
         LinearLayout bar = new LinearLayout(this);
@@ -101,7 +106,7 @@ public class AuroraHomeActivity extends Activity {
         titles.setOrientation(LinearLayout.VERTICAL);
         titles.addView(AuroraUi.text(this, "极光 ZeroTermux", 23, AuroraUi.TEXT, true));
         TextView sub = AuroraUi.text(this,
-                "上游 0.118.3.64 原样保留 · 图形层为纯新增", 12, AuroraUi.SUB, false);
+                "v1.0.1 · 单桌面入口 · 上游功能原样保留", 12, AuroraUi.SUB, false);
         sub.setPadding(0, AuroraUi.dp(this, 3), 0, 0);
         titles.addView(sub);
         bar.addView(titles, new LinearLayout.LayoutParams(0,
@@ -171,8 +176,11 @@ public class AuroraHomeActivity extends Activity {
         for (int k = 0; k < 4; k++) {
             ((View) pages[k].getParent()).setVisibility(k == i ? View.VISIBLE : View.GONE);
             tabs[k].setTextColor(k == i ? AuroraUi.MINT : AuroraUi.SUB);
+            tabs[k].setTypeface(k == i ? android.graphics.Typeface.DEFAULT_BOLD
+                    : android.graphics.Typeface.DEFAULT);
             tabs[k].setBackgroundDrawable(k == i
-                    ? AuroraUi.glass(0x332A3B55, 0x00000000, AuroraUi.dp(this, 16), 0)
+                    ? AuroraUi.glass(0x332A3B55, AuroraUi.MINT,
+                            AuroraUi.dp(this, 16), AuroraUi.dp(this, 1))
                     : null);
         }
     }
@@ -197,18 +205,31 @@ public class AuroraHomeActivity extends Activity {
         c.addView(refresh);
         p.addView(c, AuroraUi.lp(this, 14));
 
+        LinearLayout c0 = AuroraUi.card(this);
+        c0.addView(AuroraUi.sectionRow(this, "单桌面入口"));
+        c0.addView(AuroraUi.text(this,
+                "v1.0.1 起桌面只保留「极光终端」一个图标。上游引导页不再单独出现在桌面，"
+                        + "但仍可从下方按钮进入，功能一个没删。",
+                12, AuroraUi.SUB, false));
+        p.addView(c0, AuroraUi.lp(this, 14));
+
         LinearLayout c2 = AuroraUi.card(this);
         c2.addView(AuroraUi.sectionRow(this, "完整 ZeroTermux"));
         c2.addView(AuroraUi.text(this,
-                "上游功能一行没动：引导页、终端、备份恢复、容器切换、源切换、Linux 发行版、X11 都在。"
-                        + "图形层只是新增了一个入口。",
+                "上游功能一行没动：终端、备份恢复、容器切换、源切换、Linux 发行版、X11 都在。",
                 13, AuroraUi.SUB, false));
         c2.addView(AuroraUi.space(this, 12));
-        TextView open = AuroraUi.button(this, "▶  打开原版 ZeroTermux", true);
+        TextView open = AuroraUi.button(this, "▶  进入完整终端", true);
         open.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openOriginal(); }
         });
         c2.addView(open);
+        c2.addView(AuroraUi.space(this, 8));
+        TextView guide = AuroraUi.button(this, "⚙  首次初始化 / 引导页", false);
+        guide.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openGuide(); }
+        });
+        c2.addView(guide);
         p.addView(c2, AuroraUi.lp(this, 14));
 
         LinearLayout c3 = AuroraUi.card(this);
@@ -241,20 +262,26 @@ public class AuroraHomeActivity extends Activity {
     private void openOriginal() {
         try {
             Intent i = new Intent();
-            i.setComponent(new ComponentName("com.termux", "com.termux.app.TermuxActivity"));
+            i.setComponent(new ComponentName(getPackageName(),
+                    "com.termux.app.TermuxActivity"));
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(i);
         } catch (Exception a) {
-            try {
-                Intent i = new Intent();
-                i.setComponent(new ComponentName("com.termux",
-                        "com.termux.zerocore.guide.TermuxGuideActivity"));
-                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(i);
-            } catch (Exception b) {
-                Toast.makeText(this, "没找到原版入口，请从桌面打开 ZeroTermux",
-                        Toast.LENGTH_LONG).show();
-            }
+            openGuide();
+        }
+    }
+
+    /** 上游默认启动路径：引导页负责首次 bootstrap 解压与初始化。 */
+    private void openGuide() {
+        try {
+            Intent i = new Intent();
+            i.setComponent(new ComponentName(getPackageName(),
+                    "com.termux.zerocore.guide.TermuxGuideActivity"));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception b) {
+            Toast.makeText(this, "入口没找到，请长按桌面图标查看快捷方式",
+                    Toast.LENGTH_LONG).show();
         }
     }
 
@@ -309,6 +336,19 @@ public class AuroraHomeActivity extends Activity {
             }
         });
         c.addView(run, AuroraUi.lp(this, 10));
+        TextView copyOut = AuroraUi.button(this, "⧉  复制输出", false);
+        copyOut.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                ClipboardManager cm = (ClipboardManager)
+                        getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null) {
+                    cm.setPrimaryClip(ClipData.newPlainText("out", out.getText().toString()));
+                    Toast.makeText(AuroraHomeActivity.this, "输出已复制",
+                            Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+        c.addView(copyOut, AuroraUi.lp(this, 10));
         c.addView(out);
         p.addView(c, AuroraUi.lp(this, 14));
 
@@ -445,8 +485,8 @@ public class AuroraHomeActivity extends Activity {
         LinearLayout c = AuroraUi.card(this);
         c.addView(AuroraUi.sectionRow(this, "法律声明（GPLv3）"));
         c.addView(AuroraUi.text(this,
-                "极光 ZeroTermux · 图形增量层 v1.0.0\n"
-                        + "基于 hanxinhao000/ZeroTermux（GPL-3.0-only）的修改版本，修改日期 2026-12-07。\n"
+                "极光 ZeroTermux · 图形增量层 v1.0.1\n"
+                        + "基于 hanxinhao000/ZeroTermux（GPL-3.0-only）的修改版本，修改日期 2026-12-08。\n"
                         + "本作品整体同样以 GPL-3.0-only 授权，完整源码见本仓库。\n\n"
                         + "上游例外：terminal-emulator / terminal-view 为 Apache-2.0；\n"
                         + "libcore/ojluni 为 GPLv2+Classpath；libsuperuser 为 Apache-2.0。\n"
@@ -455,14 +495,14 @@ public class AuroraHomeActivity extends Activity {
         p.addView(c, AuroraUi.lp(this, 14));
 
         LinearLayout c2 = AuroraUi.card(this);
-        c2.addView(AuroraUi.sectionRow(this, "「不改源码」怎么做的"));
+        c2.addView(AuroraUi.sectionRow(this, "上游改动范围"));
         c2.addView(AuroraUi.text(this,
-                "上游 2066 个文件逐字未动（哈希可核验）。\n"
-                        + "只在 AndroidManifest.xml 的 </application> 前**追加**了一个新 Activity 声明，\n"
-                        + "原有任何一行都没删、没改。\n\n"
-                        + "新增：3 个 Java 类、1 个主题资源、3 份文档、1 个 CI 工作流。\n"
-                        + "桌面会多一个「极光 ZeroTermux」图标；点它进图形层，\n"
-                        + "点原图标仍进上游引导页，两个入口互不影响。",
+                "上游 2065 个文件逐字未动（SHA-256 可核验）。\n"
+                        + "AndroidManifest.xml 只做两件事：\n"
+                        + "① 引导页的 LAUNCHER category 改为 DEFAULT，桌面只留一个图标；\n"
+                        + "② 在 </application> 前追加极光首页声明。\n"
+                        + "引导页类名、LEANBACK_LAUNCHER 与快捷方式全部保留。\n\n"
+                        + "新增：3 个 Java 类、独立图标、主题资源、文档与 CI 工作流。",
                 12, AuroraUi.SUB, false));
         p.addView(c2, AuroraUi.lp(this, 14));
 
@@ -479,7 +519,7 @@ public class AuroraHomeActivity extends Activity {
                 Intent i = new Intent(Intent.ACTION_SEND);
                 i.setType("text/plain");
                 i.putExtra(Intent.EXTRA_TEXT,
-                        "极光 ZeroTermux v1.0.0\n" + envLines(AuroraTools.inspect(AuroraHomeActivity.this)));
+                        "极光 ZeroTermux v1.0.1\n" + envLines(AuroraTools.inspect(AuroraHomeActivity.this)));
                 try { startActivity(Intent.createChooser(i, "分享")); }
                 catch (Exception e) { Toast.makeText(AuroraHomeActivity.this,
                         "没有可分享的应用", Toast.LENGTH_SHORT).show(); }

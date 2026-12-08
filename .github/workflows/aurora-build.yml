@@ -36,6 +36,9 @@ jobs:
             echo "sdkmanager 不在 PATH，交给 AGP 自动下载"
           fi
 
+      - name: 交付前静态断言（单入口 / 图标 / 版本 / 文档）
+        run: python3 scripts/assert_release.py
+
       - name: 构建时修补上游资源转义（仅 runner 副本，仓库源码不变）
         run: |
           set -o pipefail
@@ -80,10 +83,10 @@ jobs:
           mkdir -p out
           APK=$(find app/build/outputs/apk -name "*.apk" | head -1)
           echo "源 APK: $APK"
-          cp "$APK" out/ZeroTermux-Aurora-v1.0.0-arm64.apk
+          cp "$APK" out/ZeroTermux-Aurora-v1.0.1-arm64.apk
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort | tail -1)
           if [ -n "$APKSIGNER" ]; then
-            "$APKSIGNER" verify --verbose out/ZeroTermux-Aurora-v1.0.0-arm64.apk
+            "$APKSIGNER" verify --verbose out/ZeroTermux-Aurora-v1.0.1-arm64.apk
           fi
           ls -lh out/
 
@@ -92,21 +95,25 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ZeroTermux-Aurora-APK
-          path: out/ZeroTermux-Aurora-v1.0.0-arm64.apk
+          path: out/ZeroTermux-Aurora-v1.0.1-arm64.apk
 
       - name: 发布 Release
         if: success()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES="基于 hanxinhao000/ZeroTermux 0.118.3.64 的图形增量层。
-          上游 2066 个文件逐字未改，只在 Manifest 末尾纯追加一个新 Activity 声明。
+          NOTES="基于 hanxinhao000/ZeroTermux 0.118.3.64 的图形增量层 v1.0.1。
+          上游 2065 个文件逐字未改；Manifest 仅一处受控修改（引导页 LAUNCHER→DEFAULT）+ 一处纯追加。
+          桌面只保留「极光终端」一个图标，上游引导页仍可从总览页「首次初始化」进入。
           包名 com.termux、签名沿用上游 phone.jks：与上游 ZeroTermux 可覆盖升级；
           与官方 Termux 同包名不同证书，装前需卸载官方版。
+          v1.0.1：桌面只保留「极光终端」一个图标（上游引导页 LAUNCHER 改 DEFAULT，
+          仍可从总览页「首次初始化」进入）；新增独立自适应图标、状态栏安全边距、
+          选中态描边、复制输出、直达引导页按钮。
           arm64-v8a 单包。未经真机验证，首次启动会解压 bootstrap，请耐心等。"
-          if gh release view v1.0.0 >/dev/null 2>&1; then
-            gh release upload v1.0.0 out/ZeroTermux-Aurora-v1.0.0-arm64.apk --clobber
+          if gh release view v1.0.1 >/dev/null 2>&1; then
+            gh release upload v1.0.1 out/ZeroTermux-Aurora-v1.0.1-arm64.apk --clobber
           else
-            gh release create v1.0.0 out/ZeroTermux-Aurora-v1.0.0-arm64.apk \
-              --title "极光 ZeroTermux v1.0.0 (arm64)" --notes "$NOTES" --target main
+            gh release create v1.0.1 out/ZeroTermux-Aurora-v1.0.1-arm64.apk \
+              --title "极光 ZeroTermux v1.0.1 (arm64)" --notes "$NOTES" --target main
           fi

@@ -219,7 +219,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
-                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -479,18 +479,26 @@
             android:name="com.sec.android.support.multiwindow"
             android:value="true" />
     
-        <!-- ===== 极光图形增量层：以下为纯追加，上方原有内容逐字未改 ===== -->
+        <!-- ===== 极光图形增量层 =====
+             v1.0.1：上方仅一处受控修改 —— TermuxGuideActivity 的 LAUNCHER
+             category 改为 DEFAULT，桌面因此只显示下面这一个图标；
+             引导页类名、LEANBACK_LAUNCHER、shortcuts 资源全部保留。
+             其余 2065 个上游文件逐字未改。 -->
         <activity
             android:name=".aurora.AuroraHomeActivity"
             android:exported="true"
-            android:label="极光 ZeroTermux"
-            android:icon="@mipmap/ic_launcher"
+            android:label="极光终端"
+            android:icon="@mipmap/ic_launcher_aurora"
+            android:roundIcon="@mipmap/ic_launcher_aurora_round"
             android:theme="@style/Theme.Aurora"
             android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
         </application>
 
