@@ -1,0 +1,106 @@
+# 极光 ZeroTermux v1.0.7 · 代码安全审计
+
+> 范围：本仓库全部 1762 个可解析文本文件（Java / Kotlin / XML / Gradle / MD / YML / SH / PY），
+> 重点区分**「极光新增层」**与**「上游 ZeroTermux 自带」**。结论以可复核的静态扫描为准，
+> 不做「绝对安全」这种承诺。
+
+## 一、结论
+
+**未在极光新增层发现恶意代码。** 极光层不联网、不读通讯录/短信/定位、不动态加载代码、
+不申请任何新权限、不含硬编码凭据。扫描发现 **1 项配置风险**（签名私钥公开）与
+**1 项需要注意的上游既有事实**（上游自带 27 个权限与 155 个外联域名），均如实列在下面。
+
+## 二、极光新增层（8 个 Java 文件）
+
+文件：`AuroraHomeActivity` / `AuroraModules` / `AuroraTools` / `AuroraUi` /
+`AuroraGuideActivity` / `AuroraLookActivity` / `AuroraLabActivity` /
+`term/AuroraTerminalBridge`。
+
+| 检查项 | 命中 | 说明 |
+| --- | --- | --- |
+| 网络请求 API（`HttpURLConnection` / OkHttp / Retrofit / Socket / DownloadManager / WebView） | **0** | 没有任何主动外联代码 |
+| 数据外发（SmsManager / TelephonyManager / ContactsContract / LocationManager / 账号 / 相机 / 录音） | **0** | 不读任何个人数据 |
+| 动态代码加载（DexClassLoader / `Class.forName` / `System.loadLibrary`） | **0** | 无热更新、无远程下发 |
+| 加密 / 混淆 / Base64 解码执行 | **0** | 无可疑载荷 |
+| 危险权限申请 | **0** | 极光层没有新增任何 `<uses-permission>` |
+| 硬编码 token / 私钥 / 云厂商密钥 | **0** | 全仓 `ghp_` / `github_pat_` / `AKIA` / `PRIVATE KEY` 均 0 命中 |
+| URL 常量 | 7 | 全部是文档说明与 apt 镜像地址，没有请求代码 |
+| 反射 | **1 处** | `AuroraTerminalBridge.addMenuCard()` 读上游私有字段 `mLayoutMenuAll`，用于往图114 的左抽屉插一张卡片；仅 `getDeclaredField` + `setAccessible`，失败静默返回，不影响上游 |
+| 命令执行 | 5 处 | 全部**用户主动点击**才触发：`AuroraTools.run()` 用 `/system/bin/sh` 跑系统信息速查；脚本库「清理缓存」含 `rm -rf $PREFIX/var/cache/apt/archives/*`（作用域仅限 apt 缓存）；终端控制台通过 `TerminalView.sendTextToTerminal()` 注入用户选中的 `pkg` / `df` / `uname` 等命令 |
+| 剪贴板 | 仅写入 | 复制命令 / 输出 / 诊断文本，**从不读取剪贴板内容** |
+
+极光层写文件的位置只有：`getFilesDir()` 下的 `home/.termux/termux.properties`、
+`colors.properties`、`usr/etc/apt/sources.list`、`home/aurora-scripts/`、
+`home/aurora-lab/`、`aurora-logs/`，以及 SharedPreferences —— **全部是 App 私有目录**，
+不申请外部存储权限、不扫描用户文件。
+
+## 三、上游 ZeroTermux 既有的事实（不是本版加的）
+
+### 权限面
+上游 `AndroidManifest.xml` 自带 **27 个权限**，其中较为敏感的包括：
+`READ_SMS` / `SEND_SMS` / `READ_CONTACTS` / `CAMERA` / `READ_PHONE_STATE` /
+`READ_EXTERNAL_STORAGE` / `WRITE_EXTERNAL_STORAGE` / `MANAGE_EXTERNAL_STORAGE` /
+`SYSTEM_ALERT_WINDOW` / `WRITE_SECURE_SETTINGS` / `READ_LOGS` / `DUMP` /
+`REQUEST_INSTALL_PACKAGES` / `RECEIVE_BOOT_COMPLETED` / `WAKE_LOCK`。
+
+这些是**上游 ZeroTermux 原本就声明的**（对应它的短信/文件/悬浮窗/X11/容器/开机自启等功能），
+极光层一个都没新增、一个都没删。Android 6+ 危险权限仍需运行时授权；
+若你不需要这些功能，可在系统设置里逐个关掉，不影响终端本体。
+
+### 外联域名
+上游代码/资源里共出现约 **155 个域名**，包含 `api.openai.com`、`api.anthropic.com`、
+`api.deepseek.com`（上游自带 AI 功能模块）、`api.github.com`（在线脚本/更新）、
+大量 apt 镜像与文档站，以及若干**无法从名字判断用途**的域名
+（如 `0daysecurity.com`、`alienryderflex.com`、`api.futureppo.top`）。
+
+**如实说明**：这些域名来自上游 ZeroTermux，不是极光层引入的；本审计只做静态文本扫描，
+没有对上游全部网络行为做动态抓包，因此**不替上游背书**。若你在意隐私，
+建议自行在上游仓库 `hanxinhao000/ZeroTermux` 复核其在线脚本/AI 模块，
+或在防火墙里限制该 App 的出站。
+
+### 私钥公开（唯一确认的配置风险）
+仓库根目录存在 `phone.jks`，`app/` 下存在 `dev_keystore.jks`，均为**签名密钥库**。
+这是上游 ZeroTermux 自带的、本版沿用上游签名的结果 —— 好处是能与上游 ZeroTermux
+直接覆盖升级、不用卸载；代价是**私钥随公开仓库一起公开**，任何人都可用同一证书签名 APK。
+
+- 这不是「恶意代码」，是**发布配置风险**。
+- 本仓库是二次开发分发用途，不承载你的个人账号；但请不要用这个证书去签任何
+  涉及账号、支付、隐私的正式 App。
+- 若要彻底隔离：换一张自己保管的证书重新签名（代价：与官方/上游 Termux 不能共存，
+  且覆盖安装需先卸载旧版）。
+
+### 崩溃对话框里的 QQ 群号
+你截图里那句「程序出错…开发者群一(QQ):885832352」出自
+`app/src/main/java/com/termux/zerocore/config/ZTConstantConfig.java` 与上游 `README.md`，
+是**上游 ZeroTermux 自带的崩溃提示文案**，不是极光层加的，也不需要你真的去加群。
+群号与用户提供的上游仓库 README 里的群号一致。
+
+## 四、本版修掉的崩溃（回归验证）
+
+`AuroraModules.colorsProps()` 旧实现：4 套配色每段只有 **17 个** `|` 分隔字段，
+却按 `background/foreground/cursor + color0..color15 = 19` 段读取，
+点第 3/4 套时抛 `ArrayIndexOutOfBoundsException: length=17; index=17`。
+
+v1.0.7 修复：
+- 每套固定 **19 段 hex**，逐段校验 `[0-9A-Fa-f]{6}`，不合格回退安全色；
+- `idx` 统一 clamp 到 `[0, COLOR_NAMES.length)`，连 `COLOR_NAMES[idx]` 也用安全下标；
+- 字段数组强制 `new String[19]`，即使配置被改坏也不越界；
+- 所有配色 / 外观点击外层再加 `try-catch`，任何异常只 Toast，不抛回上游。
+
+`assert_release.py` 每轮 CI 都会重新解析 4 套配色的段数与 hex 合法性，
+并校验所有 `*_NAMES` / `*_CMDS` / `*_BODIES` 数组等长、GROUP_START 递增且不越界。
+
+## 五、可复核方式
+
+```bash
+python3 scripts/assert_release.py     # 79+ 项静态断言（含数组配对、配色 19 段、恶意模式零命中）
+python3 scripts/verify_upstream.py    # 上游 2055 文件逐字未改 + 11 处受控改动白名单
+```
+
+`TermuxActivity.java` 的「上游零删除」还有一条硬证明：把 onCreate 末尾纯追加的
+3 行移除后，文件 SHA-256 与 `UPSTREAM_INTEGRITY.txt` 记录的上游基线完全相等。
+
+## 六、许可与来源
+
+上游：https://github.com/hanxinhao000/ZeroTermux （GPL-3.0-only，非盈利二次开发）
+本项目沿用 GPL-3.0-only，详见 `AURORA_NOTICE.md`。

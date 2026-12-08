@@ -195,7 +195,7 @@ public final class AuroraGuideActivity extends Activity {
                 AuroraModules.sourcesContent(AuroraModules.MIRROR_URLS[0]));
         copy("setup", "pkg update -y && pkg install -y git python nodejs clang vim tmux htop curl wget");
         toast("外观 " + (look ? "已写入" : "已有配置，保持不动")
-                + " · 源 " + (src ? "已固定" : "未写入，需先解压 bootstrap")
+                + " · 源 " + (src ? "已写 sources.list" : "未写入，需先解压 bootstrap")
                 + "\n装包命令已复制，进终端粘贴回车");
     }
 
@@ -205,7 +205,8 @@ public final class AuroraGuideActivity extends Activity {
                 AuroraModules.sourcesContent(AuroraModules.MIRROR_URLS[idx]));
         if (ok) {
             copy("repo", "pkg update -y && pkg upgrade -y");
-            toast("已固定 " + AuroraModules.MIRROR_NAMES[idx] + "\n更新命令已复制");
+            toast("已写入 " + AuroraModules.MIRROR_NAMES[idx]
+                    + "\n若仍提示 no mirror group，跑 termux-change-repo");
         } else {
             copy("repo", "termux-change-repo");
             toast("还没解压 bootstrap，写不进去\n已复制 termux-change-repo");

@@ -1298,10 +1298,12 @@ public class AuroraHomeActivity extends Activity {
 
         // 3) 软件源：解决图105 的 No mirror selected 逐条测速
         LinearLayout c3 = AuroraUi.card(this);
-        c3.addView(AuroraUi.sectionRow(this, "◈ 软件源", "一键固定镜像"));
+        c3.addView(AuroraUi.sectionRow(this, "◈ 软件源", "写 sources.list"));
         c3.addView(AuroraUi.text(this,
-                "图105 里 pkg install 卡住、逐条测速刷屏，是 apt 没选中主镜像。"
-                        + "这里直接写死单一地址，不再测速；上游 termux-change-repo 仍可用。",
+                "pkg 逐条测速刷屏是 apt 没选中主镜像。这里写死单一地址；"
+                        + "但新版 termux-tools 用 mirror group 机制，单写 sources.list "
+                        + "不一定能消除「No mirror or mirror group selected」，"
+                        + "若仍提示请进完整终端跑一次 termux-change-repo。",
                 12, AuroraUi.SUB, false));
         c3.addView(AuroraUi.space(this, 10));
         for (int i = 0; i < AuroraModules.MIRROR_NAMES.length; i += 2) {
@@ -1320,8 +1322,8 @@ public class AuroraHomeActivity extends Activity {
                                     + "先点「首次初始化」，或在原版终端跑 termux-change-repo");
                             copyText("repo", "termux-change-repo");
                         } else {
-                            toast("已固定 " + AuroraModules.MIRROR_NAMES[idx]
-                                    + "\n回原版终端跑 pkg update 即可");
+                            toast("已写入 " + AuroraModules.MIRROR_NAMES[idx]
+                                    + "\n若仍提示 no mirror group，跑 termux-change-repo");
                             copyText("repo", "pkg update -y && pkg upgrade -y");
                         }
                         checkText.setText(renderChecks());
@@ -1643,7 +1645,7 @@ public class AuroraHomeActivity extends Activity {
         c2.addView(AuroraUi.text(this,
                 "解除「不改上游」限制后，所有改动都落在 scripts/allowed_upstream_patches.txt "
                         + "白名单里，且只动元数据与视觉，任何类、方法、资源引用、功能入口都没删：\n\n"
-                        + "① build.gradle：versionCode 122 / versionName 1.0.6\n"
+                        + "① build.gradle：versionCode 123 / versionName 1.0.7\n"
                         + "② 5 个 values*/strings.xml：app_name + 终端图形面板提示文案\n"
                         + "③ AndroidManifest：application 的 icon / roundIcon\n"
                         + "④ activity_termux.xml：仅 double_tishi 提示 View 的位置与视觉\n"
@@ -1656,16 +1658,16 @@ public class AuroraHomeActivity extends Activity {
         p.addView(c2, AuroraUi.lp(this, 14));
 
         LinearLayout c4 = AuroraUi.card(this);
-        c4.addView(AuroraUi.sectionRow(this, "v1.0.6 更新记录", "本版"));
+        c4.addView(AuroraUi.sectionRow(this, "v1.0.7 更新记录", "本版 · 修崩溃"));
         c4.addView(AuroraUi.text(this,
-                "· 纠偏：图形化装进「完整终端」，不再另开引导页/抽屉当终端\n"
-                        + "· 终端新增：顶部状态条、右下 ⚙ 悬浮球、半屏图形控制台（5 栏）\n"
-                        + "· 显示栏：字号滑块实时改 TerminalView、4 套配色、4 套外观预设\n"
-                        + "· 命令/插件/脚本：30 条 / 32 项 / 10 段，点击直接注入当前会话执行\n"
-                        + "· 工具栏：Ctrl+C、清屏、复制屏幕、自定义命令、上游菜单/工具箱直达\n"
-                        + "· 图114 上游左抽屉里追加「极光终端图形面板」卡片\n"
-                        + "· TermuxActivity 仅纯追加 1 行调用；移除后 hash 等于上游基线，\n"
-                        + "  数学证明上游逻辑一字未删、功能全部保留",
+                "· 修复崩溃：点配色第 3/4 套抛 ArrayIndexOutOfBounds\n"
+                        + "  （旧配色每段只有 17 字段却按 19 段取；现固定 19 段 + 全防御）\n"
+                        + "· 状态条不再盖住命令行：插进终端布局把内容自然下移，压到 4dp\n"
+                        + "· 终端控制台：命令搜索、字号 +/- 与持久化、记住上次 Tab\n"
+                        + "· 工具/包管理：一键修复 dpkg、官方换源、看当前源、复制诊断\n"
+                        + "· 如实说明「No mirror or mirror group selected」来自上游 termux-tools\n"
+                        + "· 悬浮球长按隐藏、状态条一键开关；修抽屉插卡索引与动画竞态\n"
+                        + "· 全量数组配对 / 越界 / 空指针排查 + 恶意代码审计（见 SECURITY_AUDIT.md）",
                 12, AuroraUi.SUB, false));
         p.addView(c4, AuroraUi.lp(this, 14));
 

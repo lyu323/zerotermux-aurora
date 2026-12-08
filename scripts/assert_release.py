@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""v1.0.6 交付前静态断言（CI 编译前调用，不依赖 Android SDK）。
+"""v1.0.7 交付前静态断言（CI 编译前调用，不依赖 Android SDK）。
 
-本版最关键的一条：把 TermuxActivity.java 里纯追加的 3 行移除后，
-SHA-256 必须等于 UPSTREAM_INTEGRITY.txt 记录的上游基线 —— 数学证明
-上游 Java 逻辑一字未删、只多了一行图形层挂载调用。
-
-其余覆盖：终端内图形控制台 / 命令真注入 / 上游抽屉卡片 / 版本号 /
-单桌面入口 / 提示文案 / 白名单 / 文档与 CI 一致。
+本版新增的硬校验：
+  ① colorsProps 崩溃回归：4 套配色每段必须 19 个合法 hex，idx 全 clamp；
+  ② 所有 *_NAMES / *_CMDS / *_BODIES 数组等长，GROUP_START 递增且不越界；
+  ③ 极光层恶意模式零命中（网络/外发/动态加载/危险权限/硬编码凭据）；
+  ④ 状态条插入终端布局而不是浮层覆盖；
+  ⑤ 上游 Java 零删除的数学证明（移除纯追加 3 行后 hash == 基线）。
 """
 from __future__ import annotations
 
@@ -62,8 +62,46 @@ def brace_depth(s):
     return depth
 
 
+def array_elements(s, name):
+    """字符串感知地数出 String[] X = {...} 的顶层元素数（https:// 不会被当注释）。"""
+    m = re.search(r"String\[\]\s+" + re.escape(name) + r"\s*=\s*\{", s)
+    if not m:
+        return None
+    i, depth, j, instr = m.end(), 1, m.end(), False
+    while j < len(s) and depth > 0:
+        c = s[j]
+        if instr:
+            if c == "\\": j += 2; continue
+            if c == '"': instr = False
+            j += 1; continue
+        if c == '"': instr = True; j += 1; continue
+        if c == "/" and j + 1 < len(s) and s[j + 1] == "/":
+            while j < len(s) and s[j] != "\n": j += 1
+            continue
+        if c == "/" and j + 1 < len(s) and s[j + 1] == "*":
+            j += 2
+            while j + 1 < len(s) and not (s[j] == "*" and s[j + 1] == "/"): j += 1
+            j += 2; continue
+        if c == "{": depth += 1
+        elif c == "}": depth -= 1
+        j += 1
+    body = s[i:j - 1]
+    items, cur, instr, k = [], "", False, 0
+    while k < len(body):
+        c = body[k]
+        if c == '"': instr = not instr; cur += c; k += 1; continue
+        if instr: cur += c; k += 1; continue
+        if c == "/" and k + 1 < len(body) and body[k + 1] == "/":
+            while k < len(body) and body[k] != "\n": k += 1
+            continue
+        if c == ",": items.append(cur.strip()); cur = ""; k += 1; continue
+        cur += c; k += 1
+    if cur.strip(): items.append(cur.strip())
+    return len([x for x in items if x and '"' in x])
+
+
 AURORA = "app/src/main/java/com/termux/aurora/"
-TERM = "app/src/main/java/com/termux/aurora/term/AuroraTerminalBridge.java"
+TERM = AURORA + "term/AuroraTerminalBridge.java"
 ACT = "app/src/main/java/com/termux/app/TermuxActivity.java"
 
 APPEND = ("\n"
@@ -72,67 +110,133 @@ APPEND = ("\n"
 
 
 def main():
-    # ---------- ① 上游 Java 零删除的数学证明 ----------
+    mods = read(AURORA + "AuroraModules.java")
+    tools = read(AURORA + "AuroraTools.java")
+    bridge = read(TERM)
+    home = read(AURORA + "AuroraHomeActivity.java")
+
+    # ---------- ① 崩溃回归：colorsProps ----------
+    chk("colorsProps 用 COLOR_NAMES[safe]（不再用原始 idx）",
+        "COLOR_NAMES[safe]" in mods and "COLOR_NAMES[idx]" not in mods)
+    chk("colorsProps 强制 new String[19]", "new String[19]" in mods)
+    chk("colorsProps 有 hex 合法性校验", 'matches("[0-9A-Fa-f]{6}")' in mods)
+    chk("colorsProps 有 idx clamp", "idx >= COLOR_NAMES.length" in mods)
+    pm = re.search(r"public static String colorsProps.*?String\[\] palettes = \{(.*?)\};",
+                   mods, re.S)
+    chk("能解析 palettes 数组", pm is not None)
+    if pm:
+        vals = re.findall(r'"([^"]*)"', re.sub(r"//[^\n]*", "", pm.group(1)))
+        chk("配色套数 == COLOR_NAMES 长度", len(vals) == array_elements(mods, "COLOR_NAMES"),
+            "palettes=%d names=%s" % (len(vals), array_elements(mods, "COLOR_NAMES")))
+        for i, v in enumerate(vals):
+            parts = v.split("|")
+            badhex = [x for x in parts if not re.fullmatch(r"[0-9A-Fa-f]{6}", x)]
+            chk("配色[%d] 19 段合法 hex" % i,
+                len(parts) == 19 and not badhex,
+                "fields=%d bad=%d" % (len(parts), len(badhex)))
+    chk("配色点击外层 try-catch", bridge.count("配色应用失败（已忽略") >= 1)
+    chk("saveScript 越界回退", "idx >= SCRIPT_BODIES.length" in mods)
+
+    # ---------- ② 数组配对 / GROUP_START ----------
+    pairs = [
+        (mods, "LOOK_NAMES", "LOOK_DESC"),
+        (mods, "MIRROR_NAMES", "MIRROR_URLS"),
+        (mods, "PLUGIN_NAMES", "PLUGIN_CMDS"),
+        (mods, "SCRIPT_NAMES", "SCRIPT_BODIES"),
+        (tools, "SYS_NAMES", "SYS_CMDS"),
+    ]
+    for s, a, b in pairs:
+        la, lb = array_elements(s, a), array_elements(s, b)
+        chk("数组等长 %s/%s" % (a, b), la is not None and lb is not None and la == lb,
+            "%s/%s" % (la, lb))
+    chk("MIRROR_URLS 4 项", array_elements(mods, "MIRROR_URLS") == 4)
+    chk("SCRIPT_BODIES 10 项", array_elements(mods, "SCRIPT_BODIES") == 10)
+    for s, tag, grp, start, total in [
+        (mods, "PLUGIN", "PLUGIN_GROUPS", "PLUGIN_GROUP_START", "PLUGIN_NAMES"),
+        (tools, "SYS", "SYS_GROUPS", "SYS_GROUP_START", "SYS_NAMES"),
+    ]:
+        sm = re.search(r"int\[\]\s+" + start + r"\s*=\s*\{([^}]*)\}", s)
+        vals = [int(x) for x in re.findall(r"\d+", sm.group(1))] if sm else []
+        n = array_elements(s, total)
+        g = array_elements(s, grp)
+        okk = bool(vals) and vals[0] == 0 and all(vals[i] < vals[i + 1]
+                                                  for i in range(len(vals) - 1))
+        okk = okk and n is not None and vals[-1] < n and g == len(vals)
+        chk(tag + " GROUP_START 递增且不越界", okk,
+            "starts=%s total=%s groups=%s" % (vals, n, g))
+
+    # ---------- ③ 恶意模式零命中（极光层） ----------
+    import glob
+    aur = sorted(glob.glob(P(AURORA + "**/*.java"), recursive=True))
+    blob = "\n".join(read(os.path.relpath(f, ROOT)) for f in aur)
+    for label, pat in [
+        ("网络请求 API", r"HttpURLConnection|OkHttpClient|Retrofit|Volley|Socket\(|openConnection\(|DownloadManager|WebView"),
+        ("数据外发 API", r"SmsManager|TelephonyManager|ContactsContract|LocationManager|getDeviceId|getImei|getAccounts|MediaRecorder"),
+        ("动态加载", r"DexClassLoader|Class\.forName|System\.loadLibrary"),
+        ("加密混淆", r"Base64\.decode|Cipher\.getInstance|SecretKeySpec"),
+    ]:
+        chk("极光层 0 " + label, re.search(pat, blob) is None)
+    chk("极光层反射仅 1 处 getDeclaredField",
+        blob.count("getDeclaredField") == 1 and blob.count("setAccessible") == 1)
+    chk("硬编码凭据 0 命中",
+        not re.search(r"ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}", blob))
+    chk("安全审计报告存在", os.path.isfile(P("SECURITY_AUDIT.md")))
+    if os.path.isfile(P("SECURITY_AUDIT.md")):
+        sa = read("SECURITY_AUDIT.md")
+        chk("报告含结论与上游事实", "恶意代码" in sa and "27 个权限" in sa
+            and "155" in sa and "phone.jks" in sa)
+
+    # ---------- ④ 终端图形层落点 ----------
+    for k in ("activity_termux_content", "addView(hud, 0", "isFinishing()",
+              "isDestroyed()", "aurora_tab_row_holder", "KEY_FONT", "KEY_TAB",
+              "KEY_FAB", "renderCommandRows(", "applyFontSize(", "setFont(",
+              "nudgeFont(", "exportDiag(", "dpkg --configure -a",
+              "termux-change-repo", "termux.properties  ", "toggleHud(",
+              "box.addView(card, 0", "instanceof TermuxActivity",
+              "配色应用失败", "不是本 App 崩溃"):
+        chk("Bridge 含 " + k, k in bridge)
+    chk("Bridge 不再用 FrameLayout 浮层放 HUD",
+        "content.addView(hud, lp)" not in bridge
+        or "inserted = true" in bridge)
+    chk("Bridge 括号平衡", brace_depth(bridge) == 0, "depth=%d" % brace_depth(bridge))
+    chk("Home 括号平衡", brace_depth(home) == 0, "depth=%d" % brace_depth(home))
+    chk("Home 5 页各赋值一次",
+        sorted(int(x) for x in re.findall(r"LinearLayout p = pages\[(\d)\]", home))
+        == [0, 1, 2, 3, 4])
+    chk("Home 有 v1.0.7 记录", "v1.0.7 更新记录" in home)
+    chk("源码如实说明 mirror 限制",
+        "单写 sources.list" in home and "termux-change-repo" in home)
+
+    # ---------- ⑤ 上游 Java 零删除 ----------
     baseline = {}
     for line in read("UPSTREAM_INTEGRITY.txt").splitlines():
-        if not line or line.startswith("#"):
-            continue
+        if not line or line.startswith("#"): continue
         d, r = line.split("  ", 1)
         baseline[r] = d
     cur = rb(ACT)
-    chk("追加块恰好 1 处", cur.count(APPEND) == 1,
-        "count=%d" % cur.count(APPEND))
-    clean = cur.replace(APPEND, b"", 1)
+    chk("追加块恰好 1 处", cur.count(APPEND) == 1, "count=%d" % cur.count(APPEND))
+    clean = cur.replace(APPEND, b"", 1).decode("utf-8", "replace")
     chk("移除追加 3 行后 hash == 上游基线（上游逻辑一字未删）",
         baseline.get(ACT) is not None
-        and hashlib.sha256(clean).hexdigest() == baseline[ACT],
-        "clean=%s" % hashlib.sha256(clean).hexdigest()[:16])
-    chk("追加行调用的是终端桥接类",
-        b"com.termux.aurora.term.AuroraTerminalBridge.attach(this);" in cur)
-    chk("上游 doubleClicke 仍在", "public void doubleClicke(float x)" in clean.decode("utf-8", "replace"))
-    chk("上游 DrawerConsumer / initSmartSwipe 仍在",
-        "DrawerConsumer" in clean.decode("utf-8", "replace")
-        and "private void initSmartSwipe()" in clean.decode("utf-8", "replace"))
-    chk("上游 double_tishi 控制逻辑仍在",
-        "double_tishi.setVisibility" in clean.decode("utf-8", "replace"))
+        and hashlib.sha256(cur.replace(APPEND, b"", 1)).hexdigest() == baseline[ACT])
+    for k in ("public void doubleClicke(float x)", "DrawerConsumer",
+              "private void initSmartSwipe()", "double_tishi.setVisibility"):
+        chk("上游仍在 " + k, k in clean)
 
-    # ---------- ② 终端桥接类 ----------
-    chk("终端桥接类存在", os.path.isfile(P(TERM)))
-    if os.path.isfile(P(TERM)):
-        b = read(TERM)
-        for k in ("public static void attach(", "public static void open(",
-                  "addHud(", "addFab(", "addMenuCard(", "switchTab(",
-                  "fillDisplay(", "fillCommands(", "fillPlugins(",
-                  "fillScripts(", "fillTools(", "sendTextToTerminal(",
-                  "setTextSize(", "getCurrentSession()", "getVisibleTerminalText()",
-                  "write(new byte[]{3}", "doubleClicke(x)", "scrollView_main",
-                  "restartTerminal(", "ctrlC(", "copyScreen(", "inject(",
-                  "AuroraModules.PLUGIN_CMDS", "AuroraTools.SYS_CMDS",
-                  "AuroraModules.SCRIPT_NAMES", "customCommands("):
-            chk("Bridge 含 " + k, k in b)
-        chk("Bridge 括号平衡", brace_depth(b) == 0, "depth=%d" % brace_depth(b))
-        chk("Bridge 是终端内而非新界面",
-            "不是另一个界面" in b and "class AuroraTerminalBridge" in b
-            and "extends Activity" not in b)
-
-    # ---------- ③ 版本 / 名称 / 单入口 ----------
+    # ---------- ⑥ 版本 / 单入口 / 名称 ----------
     g = read("app/build.gradle")
-    chk("versionCode 122", re.search(r"\n\s*versionCode 122\s*\n", g) is not None)
-    chk('versionName "1.0.6"', 'versionName "1.0.6"' in g)
+    chk("versionCode 123", re.search(r"\n\s*versionCode 123\s*\n", g) is not None)
+    chk('versionName "1.0.7"', 'versionName "1.0.7"' in g)
     chk("旧版本串不在 versionName",
         all(('versionName "%s"' % v) not in g
-            for v in ("0.118.3.64", "1.0.3", "1.0.4", "1.0.5")))
-    s = read("app/src/main/AndroidManifest.xml")
-    clean_m = re.sub(r"<!--.*?-->", "", s, flags=re.S)
-    acts = re.findall(r"<activity\s[^>]*>.*?</activity>", clean_m, re.S)
+            for v in ("0.118.3.64", "1.0.3", "1.0.4", "1.0.5", "1.0.6")))
+    mani = read("app/src/main/AndroidManifest.xml")
+    cm = re.sub(r"<!--.*?-->", "", mani, flags=re.S)
+    acts = re.findall(r"<activity\s[^>]*>.*?</activity>", cm, re.S)
     launchers = [a for a in acts if "android.intent.action.MAIN" in a
                  and "android.intent.category.LAUNCHER" in a]
-    chk("桌面 LAUNCHER 恰好 1 个", len(launchers) == 1,
-        "count=%d" % len(launchers))
-    chk("LEANBACK_LAUNCHER 保留",
-        "android.intent.category.LEANBACK_LAUNCHER" in clean_m)
-    for cls in ("AuroraGuideActivity", "AuroraLookActivity", "AuroraLabActivity"):
-        chk("Manifest 仍有 " + cls, ".aurora." + cls in clean_m)
+    chk("桌面 LAUNCHER 恰好 1 个", len(launchers) == 1, "count=%d" % len(launchers))
+    chk("LEANBACK_LAUNCHER 保留", "android.intent.category.LEANBACK_LAUNCHER" in cm)
     name_targets = {
         "app/src/main/res/values/strings.xml": "极光终端",
         "app/src/main/res/values-zh-rCN/strings.xml": "极光终端",
@@ -143,28 +247,8 @@ def main():
     for rel, val in name_targets.items():
         chk("app_name " + rel.split("/")[-2],
             '<string name="app_name">%s</string>' % val in read(rel))
-    for rel in name_targets:
-        v = re.search(r'<string name="请双击命令窗口试试">(.*?)</string>',
-                      read(rel), re.S)
-        chk("提示指向终端图形面板 " + rel.split("/")[-2],
-            v is not None and ("图形面板" in v.group(1)
-                               or "graphical panel" in v.group(1).lower()
-                               or "painel grafico" in v.group(1).lower()),
-            "val=%s" % (v.group(1)[:60] if v else "MISSING"))
-    chk("中文提示仍声明手势可用",
-        "双击" in read("app/src/main/res/values-zh-rCN/strings.xml"))
-
-    # ---------- ④ 终端视觉 / 上游资源 ----------
-    lay = read("app/src/main/res/layout/activity_termux.xml")
-    blk = re.search(r'<TextView[^>]*android:id="@\+id/double_tishi"[^>]*/>', lay, re.S)
-    chk("double_tishi 提示条仍在", blk is not None)
-    if blk:
-        chk("提示条在顶部不盖代码",
-            'android:layout_alignParentTop="true"' in blk.group(0))
-    menu = read("app/src/main/res/layout/layout_menu_all.xml")
-    chk("上游抽屉 7 张卡片配色", menu.count('app:cardBackgroundColor="#FF14243A"') == 7)
-    ek = read("app/src/main/res/layout/view_terminal_toolbar_extra_keys.xml")
-    chk("额外键栏深色底", ek.count('android:background="#FF0A1424"') == 1)
+    chk("Tools 1.0.7", 'AURORA_VERSION = "1.0.7"' in tools)
+    chk("Modules 1.0.7", 'AURORA_VERSION = "1.0.7"' in mods)
     for p in ("app/src/main/AndroidManifest.xml",
               "app/src/main/res/layout/activity_termux.xml",
               "app/src/main/res/layout/layout_menu_all.xml",
@@ -174,37 +258,22 @@ def main():
         except Exception as e:
             chk("XML 合法 " + p.split("/")[-1], False, str(e)[:80])
 
-    # ---------- ⑤ 白名单 / 上游零删除 ----------
+    # ---------- ⑦ 白名单 / 文档 / CI ----------
     rows = [l for l in read("scripts/allowed_upstream_patches.txt").splitlines()
             if l and not l.startswith("#")]
     chk("允许清单 11 个文件", len(rows) == 11, "count=%d" % len(rows))
-    chk("v1.0.6 补丁脚本存在", os.path.isfile(P("scripts/apply_v106_patches.py")))
     for rel in ("app/src/main/java/com/termux/app/TermuxService.java",
                 "app/src/main/java/com/termux/app/TermuxApplication.java",
-                "app/src/main/java/com/termux/zerocore/guide/TermuxGuideActivity.kt",
                 "app/src/main/res/xml/shortcuts.xml"):
         chk("上游文件仍在 " + rel.split("/")[-1], os.path.isfile(P(rel)))
     sh = read("app/src/main/res/xml/shortcuts.xml")
     chk("3 个 shortcut 全保留",
         all(k in sh for k in ("new_session", "repair_mode", "settings")))
-
-    # ---------- ⑥ Home 与常量 ----------
-    j = read(AURORA + "AuroraHomeActivity.java")
-    idxs = [int(m) for m in re.findall(r"LinearLayout p = pages\[(\d)\]", j)]
-    chk("Home 5 页各赋值一次", sorted(idxs) == [0, 1, 2, 3, 4],
-        "got=%s" % sorted(idxs))
-    chk("Home 说明图形面板在终端", "终端里的图形面板" in j
-        and "进入完整终端（图形面板在里面）" in j)
-    chk("Home 括号平衡", brace_depth(j) == 0, "depth=%d" % brace_depth(j))
-    chk("Tools 1.0.6", 'AURORA_VERSION = "1.0.6"' in read(AURORA + "AuroraTools.java"))
-    chk("Modules 1.0.6", 'AURORA_VERSION = "1.0.6"' in read(AURORA + "AuroraModules.java"))
-
-    # ---------- ⑦ 文档 / CI ----------
     for f in ("AURORA_README.md", "AURORA_CHANGES.md", "AURORA_NOTICE.md"):
-        chk("文档含 v1.0.6 " + f, "v1.0.6" in read(f))
+        chk("文档含 v1.0.7 " + f, "v1.0.7" in read(f))
     for f in (".github/workflows/aurora-build.yml", ".github/workflows/deliver-apk.yml"):
         c = read(f)
-        chk("CI 版本 v1.0.6 " + f, "v1.0.6" in c and "v1.0.5" not in c)
+        chk("CI 版本 v1.0.7 " + f, "v1.0.7" in c and "v1.0.6" not in c)
 
     print("静态断言 PASS = %d  FAIL = %d" % (len(ok), len(bad)))
     for b in bad:

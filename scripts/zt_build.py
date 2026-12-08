@@ -9,7 +9,7 @@
 
 做法：先把当前工程里「不属于上游」的增量层备份到临时目录，
 再用上游 tarball 重建目录、施加上述两处改动、把增量层复制回来，
-最后调用 verify_upstream.py 逐字节校验。可从任意一次 v1.0.6+ 工程自举。
+最后调用 verify_upstream.py 逐字节校验。可从任意一次 v1.0.7+ 工程自举。
 """
 import hashlib
 import os

@@ -184,3 +184,34 @@ python3 scripts/verify_upstream.py
 文件 SHA-256 与 `UPSTREAM_INTEGRITY.txt` 记录的上游基线**完全相等**；
 `assert_release.py` 每轮 CI 都核验这一点。2055 个上游文件逐字未改，
 11 个受控改动全在白名单内。
+
+
+## v1.0.7 修崩溃 + 全面排查
+
+### 修了什么
+- **崩溃**：点「配色」第 3/4 套抛 `ArrayIndexOutOfBoundsException: length=17; index=17`。
+  根因是 4 套配色每段只有 17 个字段，代码却按 `3 + 16 = 19` 段读。现在固定 19 段、
+  逐段 hex 校验、`idx` 全 clamp、点击外层再包 `try-catch`，任何异常都不会抛回上游。
+- **图116 状态条盖住 `~ $` 命令行**：状态条从 FrameLayout 浮层改成**插入
+  `activity_termux_content` 的第 0 项**，终端被自然往下挤，不再叠字；高度压到 4dp。
+- **图116 两行报错**（如实说明，不是 App 崩溃）：
+  - `E: dpkg was interrupted` → 工具栏「🔧 修复 dpkg」注入 `dpkg --configure -a`
+  - `No mirror or mirror group selected` → 来自上游 termux-tools 的 mirror group 机制，
+    单写 `sources.list` 不保证消除；「🪞 官方换源」注入 `termux-change-repo`，
+    「🪞 看当前源」「📋 复制诊断」一并加上。所有「已固定」文案改成如实表述。
+
+### 新增 / 优化
+- 终端控制台：命令搜索框过滤 30 条速查、字号 `A−/A＋` 与持久化、记住上次打开的 Tab
+- 悬浮球长按隐藏/恢复、状态条一键开关、字号重进后自动恢复
+- 修抽屉插卡索引（`Math.min(1, ...)` → 固定 0）、Tab 行改用 tag 定位、
+  关闭动画竞态、`doubleClicke` 加类型判断、Handler 加 `isFinishing/isDestroyed` 守卫
+- 全量排查：所有 `*_NAMES/*_CMDS/*_BODIES` 数组等长、GROUP_START 递增不越界、
+  `saveScript` 越界回退、反射失败静默、所有 `getChildAt` 有边界检查
+
+### 安全审计
+见 `SECURITY_AUDIT.md`：极光层 0 网络请求 / 0 数据外发 / 0 动态加载 / 0 新权限 /
+0 硬编码凭据；唯一确认的风险是上游自带的 `phone.jks` 私钥随公开仓库公开。
+上游 27 个权限与 155 个域名是上游既有事实，报告里逐项列明，不替上游背书。
+
+> 说明：崩溃截图里「开发者群一(QQ):885832352」是上游 `ZTConstantConfig.java`
+> 自带的提示文案，不是极光层加的，不需要真的去加群。

@@ -28,6 +28,7 @@ ALLOW_ADDED = (
     "app/src/main/res/drawable/zt_hint_bg.xml",
     "scripts/",
     "AURORA_",
+    "SECURITY_AUDIT.md",
     "UPSTREAM_INTEGRITY.txt",
     ".github/workflows/aurora-build.yml",
     ".github/workflows/deliver-apk.yml",

@@ -148,3 +148,19 @@ TermuxGuideActivity / shortcuts.xml 三个快捷方式 / 工具箱 / 文件浏�
 | `apply_v106_patches.py` | 幂等受控补丁，允许清单扫描全部与基线不同的文件 |
 
 上游 **2055 个文件逐字未改**，11 个受控改动全在白名单，功能入口零删除。
+
+
+## v1.0.7 增量（修崩溃 + 排查 + 安全审计）
+
+| 范围 | 变化 |
+| --- | --- |
+| `AuroraModules.java` | **修 colorsProps 越界**：4 套配色 17→19 段、hex 校验、idx clamp、`new String[19]` 强制补齐；`saveScript` 越界回退；`inspect()` 镜像文案改如实 |
+| `term/AuroraTerminalBridge.java` | 状态条插入 `activity_termux_content` 不再遮挡；命令搜索；字号 +/- 与持久化；记住上次 Tab；悬浮球长按隐藏；工具/包管理栏（修复 dpkg / 官方换源 / 看当前源 / 复制诊断）；抽屉插卡索引、Tab tag、动画竞态、类型守卫全修 |
+| `AuroraHomeActivity.java` | 关于页 v1.0.7 记录；软件源文案改如实 |
+| `AuroraGuideActivity.java` | 一键配置 / 固定镜像文案改如实 |
+| `AuroraTools.java` | 版本 1.0.7 |
+| `app/build.gradle` | `versionCode 123` / `versionName "1.0.7"` |
+| 新增 `SECURITY_AUDIT.md` | 全仓 1762 文件恶意代码 / 凭据 / 权限 / 域名审计，如实区分极光层与上游 |
+| `assert_release.py` | 新增数组配对、配色 19 段、恶意模式零命中、状态条不遮挡等断言 |
+
+上游 **2055 个文件逐字未改**，11 个受控改动全在白名单，功能入口零删除。

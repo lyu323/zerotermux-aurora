@@ -23,7 +23,7 @@ import java.util.Map;
 public final class AuroraModules {
 
     public static final String UPSTREAM_VERSION = "0.118.3.64";
-    static final String AURORA_VERSION = "1.0.6";
+    static final String AURORA_VERSION = "1.0.7";
 
     private AuroraModules() {}
 
@@ -107,10 +107,11 @@ public final class AuroraModules {
     };
 
     private static final String BASE_PROPS =
-            "# 极光 ZeroTermux v1.0.3 生成 · 键名来自上游 TermuxPropertyConstants\n"
+            "# 极光 ZeroTermux v1.0.7 生成 · 键名来自上游 TermuxPropertyConstants\n"
             + "# 修改后重进「进入完整终端」即可生效，上游功能一个未删\n\n";
 
     public static String lookProps(int idx) {
+        // switch default 已覆盖任意越界 idx，不会抛异常
         String p;
         switch (idx) {
             case 1:
@@ -163,28 +164,42 @@ public final class AuroraModules {
             "极光薄荷", "纯黑高对比", "护眼暖灰", "深海蓝",
     };
 
-    /** colors.properties：上游按 color0..color15 + background/foreground/cursor 读取。 */
+    /** colors.properties：上游按 color0..color15 + background/foreground/cursor 读取。
+     *
+     * v1.0.7 修复：旧版每套配色只有 17 段，却按 3+16=19 段取，点第 3/4 套时
+     * 抛 ArrayIndexOutOfBoundsException(length=17, index=17)。现在每套固定 19 段，
+     * 且对 idx / 段数 / hex 合法性全部做防御，任何异常输入都不会再崩。
+     */
     public static String colorsProps(int idx) {
+        final int safe = (idx < 0 || idx >= COLOR_NAMES.length) ? 0 : idx;
+        // 每段 19 个字段：background | foreground | cursor | color0..color15
         String[] palettes = {
-            // 极光薄荷
-            "040B16|EAF2FF|7CF0D0|1B2A44|7CF0D0|5B8CFF|9D7BFF|EAF2FF|92A6C2|FF8E9B|8CE8B4|FFC98A|7AA8FF|9D7BFF|7CF0D0|FFFFFF|12463B",
-            // 纯黑高对比
-            "000000|FFFFFF|FFFFFF|000000|FF5555|55FF55|FFFF55|5555FF|FF55FF|55FFFF|FFFFFF|888888|FF8E9B|8CE8B4|FFC98A|7AA8FF|FFFFFF",
-            // 护眼暖灰
-            "1C1A18|E8DFCF|C8B89A|3A352E|C86E6E|8FAE7A|D9B86A|7A94B8|B08AB8|78AFB0|D9CBB3|6B6357|D98C8C|9EC48A|E4C77D|8FA8CC|4A4034",
-            // 深海蓝
-            "061426|DCEBFF|59D8FF|102840|2E5C8A|4F8FD8|6AD0E0|9FC4E8|6E90B4|FF7A8A|72D6A0|FFD08A|6AA8FF|B18CFF|59D8FF|FFFFFF|123A52",
+                // 极光薄荷
+                "040B16|EAF2FF|7CF0D0|1B2A44|7CF0D0|5B8CFF|9D7BFF|EAF2FF|92A6C2|FF8E9B|8CE8B4|FFC98A|7AA8FF|9D7BFF|7CF0D0|FFFFFF|5B8CFF|9D7BFF|7CF0D0",
+                // 纯黑高对比
+                "000000|FFFFFF|FFFFFF|000000|FF5555|55FF55|FFFF55|5555FF|FF55FF|55FFFF|FFFFFF|888888|FF8E9B|8CE8B4|FFC98A|7AA8FF|55FF55|FFFF55|FF5555",
+                // 护眼暖灰
+                "1C1A18|E8DFCF|C8B89A|3A352E|C86E6E|8FAE7A|D9B86A|7A94B8|B08AB8|78AFB0|D9CBB3|6B6357|D98C8C|9EC48A|E4C77D|8FA8CC|C86E6E|D9B86A|C8B89A",
+                // 深海蓝
+                "061426|DCEBFF|59D8FF|102840|2E5C8A|4F8FD8|6AD0E0|9FC4E8|6E90B4|FF7A8A|72D6A0|FFD08A|6AA8FF|B18CFF|59D8FF|FFFFFF|4F8FD8|6AD0E0|59D8FF",
         };
-        String v = palettes[idx < 0 || idx >= palettes.length ? 0 : idx];
-        String[] a = v.split("\\|");
+        String v = palettes[safe < palettes.length ? safe : 0];
+        String[] a = v.split("\\|", -1);
+        // 防御：任何一段少了字段，都用安全默认补齐，绝不越界
+        String[] f = new String[19];
+        for (int i = 0; i < 19; i++) {
+            String c = (i < a.length) ? a[i].trim() : "EAF2FF";
+            if (!c.matches("[0-9A-Fa-f]{6}")) c = "EAF2FF";
+            f[i] = c;
+        }
         StringBuilder s = new StringBuilder();
-        s.append("# 极光 ZeroTermux v1.0.3 配色 · ").append(COLOR_NAMES[idx]).append('\n');
+        s.append("# 极光 ZeroTermux v1.0.7 配色 · ").append(COLOR_NAMES[safe]).append('\n');
         s.append("# 重进完整终端生效；上游配色加载逻辑原样保留\n\n");
-        s.append("background = #").append(a[0]).append('\n');
-        s.append("foreground = #").append(a[1]).append('\n');
-        s.append("cursor     = #").append(a[2]).append('\n');
+        s.append("background = #").append(f[0]).append('\n');
+        s.append("foreground = #").append(f[1]).append('\n');
+        s.append("cursor     = #").append(f[2]).append('\n');
         for (int i = 0; i < 16; i++) {
-            s.append("color").append(i).append(" = #").append(a[3 + i]).append('\n');
+            s.append("color").append(i).append(" = #").append(f[3 + i]).append('\n');
         }
         return s.toString();
     }
@@ -202,7 +217,7 @@ public final class AuroraModules {
 
     /** 直接写死主源，解决图105「No mirror or mirror group selected」逐条测速刷屏。 */
     public static String sourcesContent(String url) {
-        return "# 极光 ZeroTermux v1.0.3 写入 · 固定单一镜像，不再逐条测速\n"
+        return "# 极光 ZeroTermux v1.0.7 写入 · 固定单一镜像\n"
                 + "# 若上游 termux-tools 改用 mirror 机制，可在完整终端跑 termux-change-repo\n"
                 + "deb " + url + " stable main\n";
     }
@@ -291,11 +306,14 @@ public final class AuroraModules {
     };
 
     public static String saveScript(Context c, int idx) {
+        // v1.0.7：外部若传越界下标，安全回退到第 0 段，不再抛异常
+        int safe = (idx < 0 || idx >= SCRIPT_NAMES.length
+                || idx >= SCRIPT_BODIES.length) ? 0 : idx;
         File d = scriptsDir(c);
         if (!ensureDir(d)) return null;
-        String safe = new String(SCRIPT_NAMES[idx]).replaceAll("[^A-Za-z0-9_\\u4e00-\\u9fa5]", "_");
-        File f = new File(d, "aurora_" + safe + ".sh");
-        if (!writeText(f, SCRIPT_BODIES[idx])) return null;
+        String name = new String(SCRIPT_NAMES[safe]).replaceAll("[^A-Za-z0-9_\\u4e00-\\u9fa5]", "_");
+        File f = new File(d, "aurora_" + name + ".sh");
+        if (!writeText(f, SCRIPT_BODIES[safe])) return null;
         try { f.setExecutable(true, false); } catch (Throwable ignored) {}
         return f.getAbsolutePath();
     }
@@ -362,7 +380,7 @@ public final class AuroraModules {
                 summarize(colorsFile(c))));
         r.add(new Check("apt 源配置", sourcesFile(c).isFile(),
                 sourcesFile(c).isFile()
-                        ? "已固定镜像 · 不会再逐条测速"
+                        ? "已写入 sources.list（新版 termux-tools 可能仍需 termux-change-repo）"
                         : "未写入 · 选一个镜像即可"));
         r.add(new Check("脚本目录", scriptsDir(c).isDirectory(),
                 scriptsDir(c).isDirectory() ? scriptsDir(c).getAbsolutePath() : "尚未生成"));
