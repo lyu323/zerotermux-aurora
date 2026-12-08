@@ -127,3 +127,23 @@ python3 scripts/verify_upstream.py    # 上游 2055 文件逐字未改 + 11 处�
 - `AuroraModules.colorsProps()`（v1.0.7 修复）继续保持 19 段 + idx clamp + hex 校验
 - 所有数组配对、GROUP_START 边界、反射失败静默、Handler 生命周期守卫照旧由
   `assert_release.py` 每轮 CI 核验
+
+## v1.0.9 复核（图形化命令表单 + 插件扩充后重扫）
+
+| 检查项 | 结果 |
+| --- | --- |
+| 极光层 8 个 Java 文件重新扫描 | 网络请求 API **0**、数据外发 API **0**、动态加载 **0**、加密混淆 **0** |
+| 硬编码凭据 | **0** |
+| 反射 | 仍只有 `addMenuCard()` 的 1 处 `getDeclaredField` |
+| 新增 Android API | `EditText` / `AlertDialog` / `HorizontalScrollView` / `Thread` + `runOnUiThread` —— 均为本地 UI 与本地进程 |
+| 命令执行（新增） | `AuroraModules.installedPackages()` 调系统 `/system/bin/sh -c` 执行**本地** `dpkg-query -W`，只读已装包列表、8 秒超时、不联网、不写外部存储；所有 `inject()` 仍只在用户点击后触发 |
+| **参数注入防护** | `quoteArg()` 用单引号包裹并转义内部单引号；`sanitizePort()` 只接受 1~65535 数字；模板长度上限 300、参数上限 200；`inject()` 另有空串/2048 字符防御与可选二次确认 |
+| 新增文件写入 | 仅 ASCII 脚本文件到 `~/aurora-scripts/`（App 私有目录），其余沿用 v1.0.8 的 `home/aurora-data/` |
+| 权限 | 极光层仍 **0 项新增**；Manifest 里 27 项全部是上游既有 |
+
+结论不变：**未在极光新增层发现恶意代码**。上游 27 权限 / 155 域名 /
+公开 `phone.jks` 私钥仍是上游既有事实，不替上游背书。
+
+### 本版修掉的真实报错
+`pip install --upgrade pip` → Termux 报 `Installing pip is forbidden`；已从脚本库移除，
+改为安装 `python-pip` 包并只读版本号。详见 `AURORA_README.md` v1.0.9 段。

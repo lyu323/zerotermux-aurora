@@ -51,8 +51,8 @@ import java.util.Locale;
  * 终端内新增四件东西：
  *  ① 顶部图形状态条（会话 / 架构 / 时钟 / ⚙ 入口）
  *  ② 右下常驻悬浮球
- *  ③ 可展开的半屏控制面板：显示 / 命令 / 插件 / 脚本 / 工具 / 历史 / 设置 七栏
- *     （v1.0.8 新增「历史」「设置」：命令历史、配置备份、环境信息、偏好开关）
+ *  ③ 可展开的半屏控制面板：显示 / 命令 / 插件 / 脚本 / 工具 / 历史 / 设置 / 表单 八栏
+ *     （v1.0.9 新增「表单」：把 pkg / pip / git / 服务 / 路径命令做成图形化表单，不用手打命令行）
  *  ④ 上游左侧抽屉里追加一张「极光插件模块」卡片（图114 那个菜单里）
  *
  * 关键：命令/插件/脚本点击后，通过 TerminalView.sendTextToTerminal() 直接写入
@@ -75,7 +75,7 @@ public final class AuroraTerminalBridge {
     private static final String KEY_FAB_Y = "fab_y";
 
     private static final String[] TABS = {
-            "显示", "命令", "插件", "脚本", "工具", "历史", "设置",
+            "显示", "命令", "插件", "脚本", "工具", "历史", "设置", "表单",
     };
 
     private AuroraTerminalBridge() {}
@@ -121,19 +121,21 @@ public final class AuroraTerminalBridge {
     // ---------------------------------------------------------------- ① 顶部状态条
     private static void addHud(final Activity a, final ViewGroup content) {
         SharedPreferences p = a.getSharedPreferences(PREF, Context.MODE_PRIVATE);
-        if (!p.getBoolean(KEY_HUD, true)) return;
+        // v1.0.9：默认不显示。图117 里那条青色圆角状态条挤掉了终端第一行，
+        // 改成默认隐藏、更薄、贴边；「工具」「设置」栏随时可再打开。
+        if (!p.getBoolean(KEY_HUD, false)) return;
 
         final LinearLayout hud = new LinearLayout(a);
         hud.setTag(TAG_HUD);
         hud.setOrientation(LinearLayout.HORIZONTAL);
         hud.setGravity(Gravity.CENTER_VERTICAL);
-        hud.setBackgroundDrawable(AuroraUi.glass(0xF00A1424, AuroraUi.MINT,
-                AuroraUi.dp(a, 10), AuroraUi.dp(a, 1)));
-        // v1.0.7：压到 4dp 高，且作为布局子项**挤开**终端，不再浮在文字上
-        hud.setPadding(AuroraUi.dp(a, 10), AuroraUi.dp(a, 3),
-                AuroraUi.dp(a, 6), AuroraUi.dp(a, 3));
+        hud.setBackgroundDrawable(AuroraUi.glass(0xE00A1424, AuroraUi.MINT,
+                AuroraUi.dp(a, 2), 0));
+        // 作为布局子项**挤开**终端，不再浮在文字上；v1.0.9 压到 2dp 贴边细条
+        hud.setPadding(AuroraUi.dp(a, 10), AuroraUi.dp(a, 2),
+                AuroraUi.dp(a, 6), AuroraUi.dp(a, 2));
 
-        final TextView info = AuroraUi.mono(a, "", 9, AuroraUi.MINT);
+        final TextView info = AuroraUi.mono(a, "", 8, AuroraUi.MINT);
         info.setSingleLine(true);
         hud.addView(info, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
@@ -211,7 +213,7 @@ public final class AuroraTerminalBridge {
 
     private static void toggleHud(Activity a) {
         SharedPreferences p = a.getSharedPreferences(PREF, Context.MODE_PRIVATE);
-        boolean on = !p.getBoolean(KEY_HUD, true);
+        boolean on = !p.getBoolean(KEY_HUD, false);
         p.edit().putBoolean(KEY_HUD, on).apply();
         View hud = findTagged(a, TAG_HUD);
         if (hud != null) hud.setVisibility(on ? View.VISIBLE : View.GONE);
@@ -224,7 +226,7 @@ public final class AuroraTerminalBridge {
         fab.setTag(TAG_FAB);
         fab.setTextColor(AuroraUi.MINT);
         fab.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
-        fab.setAlpha(0.72f);
+        fab.setAlpha(0.60f);
         fab.setGravity(Gravity.CENTER);
         AuroraUi.press(fab);
         final SharedPreferences pref = a.getSharedPreferences(PREF, Context.MODE_PRIVATE);
@@ -235,7 +237,7 @@ public final class AuroraTerminalBridge {
         // v1.0.8：长按改为「拖动位置」，隐藏/恢复交给「工具」「设置」栏的开关，
         // 避免长按事件与拖动互相抢。位置写进 SharedPreferences，重进终端仍记住。
         final FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(
-                AuroraUi.dp(a, 44), AuroraUi.dp(a, 44),
+                AuroraUi.dp(a, 38), AuroraUi.dp(a, 38),
                 Gravity.BOTTOM | Gravity.RIGHT);
         int sx = pref.getInt(KEY_FAB_X, -1);
         int sy = pref.getInt(KEY_FAB_Y, -1);
@@ -418,6 +420,19 @@ public final class AuroraTerminalBridge {
                                     AuroraUi.dp(a, 11), AuroraUi.dp(a, 1)));
                 }
             }
+            // v1.0.9：8 栏横滑，把选中项滚到可见区域中央
+            try {
+                if (tr.getParent() instanceof HorizontalScrollView && safe < tr.getChildCount()) {
+                    final HorizontalScrollView hsv = (HorizontalScrollView) tr.getParent();
+                    final View sel = tr.getChildAt(safe);
+                    if (sel != null) hsv.post(new Runnable() {
+                        @Override public void run() {
+                            int x = sel.getLeft() - (hsv.getWidth() - sel.getWidth()) / 2;
+                            hsv.smoothScrollTo(Math.max(0, x), 0);
+                        }
+                    });
+                }
+            } catch (Throwable ignored) {}
         }
         LinearLayout body = (LinearLayout) panel.findViewWithTag("aurora_panel_content");
         if (body == null) {
@@ -437,6 +452,7 @@ public final class AuroraTerminalBridge {
                 case 4: fillTools(a, target); break;
                 case 5: fillHistory(a, target); break;
                 case 6: fillSettings(a, target); break;
+                case 7: fillForms(a, target); break;
                 default: fillDisplay(a, target); break;
             }
         } catch (Throwable t) {
@@ -524,7 +540,25 @@ public final class AuroraTerminalBridge {
         resetFont.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { setFont(a, tv, fv, 14); }
         });
-        b.addView(r0, AuroraUi.lp(a, 10));
+        b.addView(r0, AuroraUi.lp(a, 6));
+
+        // v1.0.9：图117 字太大导致每行折行，给三档预设一键回到合适字号
+        LinearLayout preset = AuroraUi.row(a);
+        String[] pn = {"A 小 10", "A 中 14", "A 大 18"};
+        final int[] pv = {10, 14, 18};
+        for (int i = 0; i < pn.length; i++) {
+            final int sp = pv[i];
+            TextView t = AuroraUi.chip(a, pn[i]);
+            t.setGravity(Gravity.CENTER);
+            t.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { setFont(a, tv, fv, sp); }
+            });
+            preset.addView(t, third(a));
+        }
+        b.addView(preset, AuroraUi.lp(a, 10));
+        b.addView(AuroraUi.text(a,
+                "窄屏建议 10~12sp：字号越大每行越容易折行（图117 那条 sh 命令就是折行，不是被截断）",
+                10, AuroraUi.SUB, false));
 
         b.addView(section(a, "◈ 配色（重进终端生效）", "写 ~/.termux/colors.properties"));
         for (int i = 0; i < AuroraModules.COLOR_NAMES.length; i += 2) {
@@ -745,13 +779,54 @@ public final class AuroraTerminalBridge {
         clean.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { inject(a, "apt clean"); }
         });
-        b.addView(r);
+        b.addView(r, AuroraUi.lp(a, 8));
+
+        // v1.0.9：一键装一整套，不用逐个点
+        b.addView(section(a, "◈ 一键组合安装",
+                AuroraModules.COMBO_NAMES.length + " 套 · 点一下装一组"));
+        for (int i = 0; i < AuroraModules.COMBO_NAMES.length; i += 2) {
+            LinearLayout line = AuroraUi.row(a);
+            for (int k = 0; k < 2 && i + k < AuroraModules.COMBO_NAMES.length; k++) {
+                final int idx = i + k;
+                TextView chip = AuroraUi.chip(a, "⚡ " + AuroraModules.COMBO_NAMES[idx]);
+                chip.setGravity(Gravity.CENTER);
+                chip.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        inject(a, AuroraModules.COMBO_CMDS[idx]);
+                    }
+                });
+                hintLong(a, chip, AuroraModules.COMBO_CMDS[idx]);
+                LinearLayout.LayoutParams lp = half(a);
+                if (k == 0) lp.rightMargin = AuroraUi.dp(a, 6);
+                line.addView(chip, lp);
+            }
+            b.addView(line, AuroraUi.lp(a, 6));
+        }
+
+        // v1.0.9：不敲命令也能看已装包
+        b.addView(section(a, "◈ 已装包（图形化）",
+                "本地 dpkg-query 读取，不联网、不写外部存储"));
+        final TextView installed = AuroraUi.mono(a, "点「🔄 读取已装包」查看", 10, AuroraUi.TEXT);
+        installed.setPadding(AuroraUi.dp(a, 12), AuroraUi.dp(a, 12),
+                AuroraUi.dp(a, 12), AuroraUi.dp(a, 12));
+        installed.setBackgroundDrawable(AuroraUi.glass(AuroraUi.TERM_BG, AuroraUi.LINE,
+                AuroraUi.dp(a, 12), AuroraUi.dp(a, 1)));
+        TextView loadInstalled = AuroraUi.button(a, "🔄 读取已装包", false);
+        loadInstalled.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showInstalled(a, installed); }
+        });
+        b.addView(loadInstalled, AuroraUi.lp(a, 6));
+        b.addView(installed, AuroraUi.lp(a, 10));
     }
 
     // ---------------------------------------------------------------- 脚本栏：写 home + 注入
     private static void fillScripts(final Activity a, LinearLayout b) {
         b.addView(section(a, "◈ 脚本库",
                 AuroraModules.SCRIPT_NAMES.length + " 段 · 保存到 ~/aurora-scripts/ 并运行"));
+        b.addView(AuroraUi.text(a,
+                "v1.0.9：文件名已改纯 ASCII（aurora_06_python.sh），窄屏不再折行；"
+                        + "「Python 环境」脚本已去掉 pip 自升级（Termux 明令禁止，装 python-pip 即可）。",
+                10, AuroraUi.SUB, false));
         for (int i = 0; i < AuroraModules.SCRIPT_NAMES.length; i += 2) {
             LinearLayout line = AuroraUi.row(a);
             for (int k = 0; k < 2 && i + k < AuroraModules.SCRIPT_NAMES.length; k++) {
@@ -767,7 +842,11 @@ public final class AuroraTerminalBridge {
                     }
                 });
                 hintLong(a, chip, AuroraModules.SCRIPT_NAMES[idx]
-                        + " → ~/aurora-scripts/");
+                        + " → ~/aurora-scripts/aurora_"
+                        + String.format(Locale.US, "%02d_%s", idx,
+                                AuroraModules.SCRIPT_FILES[
+                                        idx < AuroraModules.SCRIPT_FILES.length ? idx : 0])
+                        + ".sh");
                 LinearLayout.LayoutParams lp = half(a);
                 if (k == 0) lp.rightMargin = AuroraUi.dp(a, 6);
                 line.addView(chip, lp);
@@ -1250,6 +1329,347 @@ public final class AuroraTerminalBridge {
         toast(a, "已送入 " + s);
     }
 
+    // ---------------------------------------------------------------- ⑧ 表单栏（v1.0.9：命令行图形化）
+    /** 把「包名 / URL / 端口 / 路径」等参数变成一条完整命令，不用手打命令行。 */
+    private interface FormBuilder {
+        String build(String arg);
+    }
+
+    private static EditText formInput(Activity a, String hint) {
+        EditText e = new EditText(a);
+        e.setHint(hint);
+        e.setTextColor(AuroraUi.TEXT);
+        e.setHintTextColor(AuroraUi.SUB);
+        e.setTypeface(Typeface.MONOSPACE);
+        e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        e.setSingleLine(true);
+        e.setBackgroundDrawable(AuroraUi.glass(AuroraUi.CARD_HI, AuroraUi.LINE,
+                AuroraUi.dp(a, 12), AuroraUi.dp(a, 1)));
+        e.setPadding(AuroraUi.dp(a, 12), AuroraUi.dp(a, 9),
+                AuroraUi.dp(a, 12), AuroraUi.dp(a, 9));
+        return e;
+    }
+
+    private static TextView formPreview(Activity a) {
+        TextView t = AuroraUi.mono(a, "（填参数后这里显示将执行的命令）", 10, AuroraUi.MINT);
+        t.setPadding(AuroraUi.dp(a, 12), AuroraUi.dp(a, 10),
+                AuroraUi.dp(a, 12), AuroraUi.dp(a, 10));
+        t.setBackgroundDrawable(AuroraUi.glass(AuroraUi.TERM_BG, AuroraUi.LINE,
+                AuroraUi.dp(a, 12), AuroraUi.dp(a, 1)));
+        return t;
+    }
+
+    /** 参数一律用单引号包好：含 & | ; $() 也不会被 shell 拆开或注入。 */
+    private static String quoteArg(String raw) {
+        String v = (raw == null ? "" : raw)
+                .replace('\n', ' ').replace('\r', ' ').trim();
+        if (v.length() > 200) v = v.substring(0, 200);
+        return "'" + v.replace("'", "'\\''") + "'";
+    }
+
+    private static String sanitizePort(String raw) {
+        String v = (raw == null ? "" : raw).trim();
+        if (v.length() == 0) return "8080";
+        if (!v.matches("[0-9]{1,5}")) return "";
+        try {
+            int p = Integer.parseInt(v);
+            if (p < 1 || p > 65535) return "";
+        } catch (Throwable t) { return ""; }
+        return v;
+    }
+
+    private static void updateForm(TextView pv, EditText in, FormBuilder fb) {
+        String cmd;
+        try { cmd = fb.build(in.getText().toString()); }
+        catch (Throwable t) { cmd = ""; }
+        pv.setText(cmd == null || cmd.length() == 0
+                ? "（先填参数，这里会显示将执行的命令）" : cmd);
+    }
+
+    private static void bindForm(final EditText in, final TextView pv, final FormBuilder fb) {
+        in.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int x, int y, int z) {}
+            @Override public void onTextChanged(CharSequence s, int x, int y, int z) {}
+            @Override public void afterTextChanged(Editable e) { updateForm(pv, in, fb); }
+        });
+    }
+
+    private static void runForm(Activity a, TextView pv) {
+        String cmd = pv.getText().toString();
+        if (cmd.length() == 0 || cmd.startsWith("（")) {
+            toast(a, "请先填参数");
+            return;
+        }
+        inject(a, cmd);
+    }
+
+    /** 一组操作 chip：点击切换状态并刷新预览。 */
+    private static void opChips(final Activity a, LinearLayout box, final String[] names,
+                                final int[] state, final EditText in,
+                                final TextView pv, final FormBuilder fb) {
+        for (int i = 0; i < names.length; i += 4) {
+            LinearLayout line = AuroraUi.row(a);
+            for (int k = 0; k < 4 && i + k < names.length; k++) {
+                final int idx = i + k;
+                TextView t = AuroraUi.chip(a, names[idx]);
+                t.setGravity(Gravity.CENTER);
+                t.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        state[0] = idx;
+                        updateForm(pv, in, fb);
+                        toast(a, "操作 → " + names[idx]);
+                    }
+                });
+                line.addView(t, quarter(a));
+            }
+            box.addView(line, AuroraUi.lp(a, 6));
+        }
+    }
+
+    private static String formPkg(int op, String arg) {
+        switch (op) {
+            case 4: return "pkg update -y";
+            case 5: return "pkg upgrade -y";
+            case 6: return "apt clean";
+            default: break;
+        }
+        if (arg == null || arg.trim().length() == 0) return "";
+        String q = quoteArg(arg);
+        switch (op) {
+            case 0: return "pkg install -y " + q;
+            case 1: return "pkg uninstall " + q;
+            case 2: return "pkg search " + q;
+            case 3: return "pkg show " + q;
+            default: return "pkg install -y " + q;
+        }
+    }
+
+    private static String formPath(int op, String arg) {
+        if (arg == null || arg.trim().length() == 0) return "";
+        String q = quoteArg(arg);
+        switch (op) {
+            case 0: return "cd " + q;
+            case 1: return "ls -la " + q;
+            case 2: return "mkdir -p " + q;
+            case 3: return "cat " + q;
+            case 4: return "du -sh " + q;
+            default: return "ls -la " + q;
+        }
+    }
+
+    private static String formService(int op, String port) {
+        String p = sanitizePort(port);
+        if (p.length() == 0) return "";
+        switch (op) {
+            case 0: return "python -m http.server " + p + " --bind 0.0.0.0";
+            case 1: return "php -S 0.0.0.0:" + p;
+            case 2: return "busybox httpd -f -p " + p;
+            default: return "python -m http.server " + p + " --bind 0.0.0.0";
+        }
+    }
+
+    private static void fillForms(final Activity a, LinearLayout b) {
+        b.addView(section(a, "◈ 图形化命令", "填参数 → 看预览 → 点执行，不用手打命令行"));
+        b.addView(AuroraUi.text(a,
+                "参数统一用单引号包好，含 & | ; 也不会被 shell 拆开；"
+                        + "所有命令仍走 inject()（可二次确认 + 自动记历史）。"
+                        + "预览里看到什么就执行什么，不猜、不拼黑盒命令。",
+                10, AuroraUi.SUB, false));
+
+        // ① 包管理
+        b.addView(section(a, "① 包管理 pkg", "选操作 + 填包名"));
+        final int[] pkgOp = {0};
+        final String[] pkgOps = {"安装", "卸载", "搜索", "查看", "更新索引", "升级全部", "清理缓存"};
+        final EditText pkgIn = formInput(a, "包名，如  git / python-numpy");
+        final TextView pkgPv = formPreview(a);
+        final FormBuilder pkgFb = new FormBuilder() {
+            @Override public String build(String arg) { return formPkg(pkgOp[0], arg); }
+        };
+        opChips(a, b, pkgOps, pkgOp, pkgIn, pkgPv, pkgFb);
+        b.addView(pkgIn, AuroraUi.lp(a, 6));
+        b.addView(pkgPv, AuroraUi.lp(a, 6));
+        bindForm(pkgIn, pkgPv, pkgFb);
+        TextView pkgRun = AuroraUi.button(a, "▶ 执行预览命令", true);
+        pkgRun.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { runForm(a, pkgPv); }
+        });
+        b.addView(pkgRun, AuroraUi.lp(a, 10));
+
+        // ② Python 包
+        b.addView(section(a, "② Python 包 pip", "装库，不碰 pip 自己"));
+        final EditText pipIn = formInput(a, "库名，如  requests / flask");
+        final TextView pipPv = formPreview(a);
+        final FormBuilder pipFb = new FormBuilder() {
+            @Override public String build(String arg) {
+                if (arg == null || arg.trim().length() == 0) return "";
+                return "python -m pip install " + quoteArg(arg);
+            }
+        };
+        b.addView(pipIn, AuroraUi.lp(a, 6));
+        b.addView(pipPv, AuroraUi.lp(a, 6));
+        bindForm(pipIn, pipPv, pipFb);
+        LinearLayout pipRow = AuroraUi.row(a);
+        TextView pipRun = AuroraUi.button(a, "▶ 安装", true);
+        TextView pipList = AuroraUi.button(a, "📋 已装库", false);
+        TextView pipVer = AuroraUi.button(a, "ℹ 版本", false);
+        pipRow.addView(pipRun, third(a)); pipRow.addView(pipList, third(a));
+        pipRow.addView(pipVer, third(a));
+        pipRun.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { runForm(a, pipPv); }
+        });
+        pipList.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { inject(a, "python -m pip list"); }
+        });
+        pipVer.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { inject(a, "python -m pip --version && python --version"); }
+        });
+        b.addView(pipRow, AuroraUi.lp(a, 6));
+        b.addView(AuroraUi.text(a,
+                "图117 的 ERROR: Installing pip is forbidden 就是自升级 pip 触发的；"
+                        + "Termux 的 pip 由 python-pip 包提供，只装库、别升级 pip 自己。",
+                10, AuroraUi.SUB, false));
+
+        // ③ Git
+        b.addView(section(a, "③ Git 仓库", "填 URL 直接 clone"));
+        final EditText gitIn = formInput(a, "仓库 URL");
+        final TextView gitPv = formPreview(a);
+        final FormBuilder gitFb = new FormBuilder() {
+            @Override public String build(String arg) {
+                if (arg == null || arg.trim().length() == 0) return "";
+                return "git clone " + quoteArg(arg);
+            }
+        };
+        b.addView(gitIn, AuroraUi.lp(a, 6));
+        b.addView(gitPv, AuroraUi.lp(a, 6));
+        bindForm(gitIn, gitPv, gitFb);
+        LinearLayout gitRow = AuroraUi.row(a);
+        TextView gitRun = AuroraUi.button(a, "▶ clone", true);
+        TextView gitStatus = AuroraUi.button(a, "status", false);
+        TextView gitPull = AuroraUi.button(a, "pull", false);
+        gitRow.addView(gitRun, third(a)); gitRow.addView(gitStatus, third(a));
+        gitRow.addView(gitPull, third(a));
+        gitRun.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { runForm(a, gitPv); }
+        });
+        gitStatus.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { inject(a, "git status"); }
+        });
+        gitPull.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { inject(a, "git pull"); }
+        });
+        b.addView(gitRow, AuroraUi.lp(a, 10));
+
+        // ④ 起服务
+        b.addView(section(a, "④ 一键起服务", "填端口，Ctrl+C 停止"));
+        final int[] svcOp = {0};
+        final String[] svcOps = {"Python", "PHP", "BusyBox"};
+        final EditText svcIn = formInput(a, "端口，留空默认 8080");
+        final TextView svcPv = formPreview(a);
+        final FormBuilder svcFb = new FormBuilder() {
+            @Override public String build(String arg) { return formService(svcOp[0], arg); }
+        };
+        opChips(a, b, svcOps, svcOp, svcIn, svcPv, svcFb);
+        b.addView(svcIn, AuroraUi.lp(a, 6));
+        b.addView(svcPv, AuroraUi.lp(a, 6));
+        bindForm(svcIn, svcPv, svcFb);
+        LinearLayout svcRow = AuroraUi.row(a);
+        TextView svcRun = AuroraUi.button(a, "▶ 启动", true);
+        TextView svcStop = AuroraUi.button(a, "⌃C 停止", false);
+        TextView svcAddr = AuroraUi.button(a, "🌐 看地址", false);
+        svcRow.addView(svcRun, third(a)); svcRow.addView(svcStop, third(a));
+        svcRow.addView(svcAddr, third(a));
+        svcRun.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { runForm(a, svcPv); }
+        });
+        svcStop.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { ctrlC(a); }
+        });
+        svcAddr.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { inject(a, "ip addr | grep inet"); }
+        });
+        b.addView(svcRow, AuroraUi.lp(a, 10));
+
+        // ⑤ 路径
+        b.addView(section(a, "⑤ 路径操作", "填路径，选动作"));
+        final int[] pathOp = {0};
+        final String[] pathOps = {"cd 进入", "ls 列出", "mkdir 创建", "cat 查看", "du 占用"};
+        final EditText pathIn = formInput(a, "路径，如  ~/projects");
+        final TextView pathPv = formPreview(a);
+        final FormBuilder pathFb = new FormBuilder() {
+            @Override public String build(String arg) { return formPath(pathOp[0], arg); }
+        };
+        opChips(a, b, pathOps, pathOp, pathIn, pathPv, pathFb);
+        b.addView(pathIn, AuroraUi.lp(a, 6));
+        b.addView(pathPv, AuroraUi.lp(a, 6));
+        bindForm(pathIn, pathPv, pathFb);
+        TextView pathRun = AuroraUi.button(a, "▶ 执行预览命令", true);
+        pathRun.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { runForm(a, pathPv); }
+        });
+        b.addView(pathRun, AuroraUi.lp(a, 10));
+
+        // ⑥ 自定义模板
+        b.addView(section(a, "⑥ 自定义模板", "{ARG} 会被参数替换"));
+        final EditText tplIn = formInput(a, "模板，如  pkg show {ARG}");
+        final EditText argIn = formInput(a, "参数，如  python");
+        final TextView tplPv = formPreview(a);
+        final FormBuilder tplFb = new FormBuilder() {
+            @Override public String build(String tpl) {
+                if (tpl == null || tpl.trim().length() == 0) return "";
+                String v = tpl.replace('\n', ' ').replace('\r', ' ').trim();
+                if (v.length() > 300) v = v.substring(0, 300);
+                if (v.contains("{ARG}")) {
+                    String arg = argIn.getText().toString();
+                    if (arg.trim().length() == 0) return "";
+                    return v.replace("{ARG}", quoteArg(arg));
+                }
+                return v;
+            }
+        };
+        b.addView(tplIn, AuroraUi.lp(a, 6));
+        b.addView(argIn, AuroraUi.lp(a, 6));
+        b.addView(tplPv, AuroraUi.lp(a, 6));
+        bindForm(tplIn, tplPv, tplFb);
+        bindForm(argIn, tplPv, tplFb);
+        TextView tplRun = AuroraUi.button(a, "▶ 执行预览命令", true);
+        tplRun.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { runForm(a, tplPv); }
+        });
+        b.addView(tplRun, AuroraUi.lp(a, 8));
+        b.addView(AuroraUi.text(a,
+                "模板不含 {ARG} 时按原样执行；参数仍用单引号包好。模板只在你点执行时才进终端。",
+                10, AuroraUi.SUB, false));
+    }
+
+    // ---------------------------------------------------------------- 图形化读已装包（v1.0.9）
+    private static void showInstalled(final Activity a, final TextView out) {
+        out.setText("读取中…（本地 dpkg-query，最多 8 秒）");
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final String r = AuroraModules.installedPackages(a);
+                a.runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (a.isFinishing() || a.isDestroyed()) return;
+                        if (r == null) {
+                            out.setText("未读到：bootstrap 可能还没解压，先进一次完整终端再点。");
+                            return;
+                        }
+                        String[] ls = r.split("\\n");
+                        StringBuilder sb = new StringBuilder();
+                        sb.append("共 ").append(ls.length).append(" 个已装包（前 60 个）\n");
+                        for (int i = 0; i < Math.min(60, ls.length); i++) {
+                            if (ls[i].trim().length() > 0)
+                                sb.append("  ").append(ls[i].trim()).append('\n');
+                        }
+                        if (ls.length > 60)
+                            sb.append("  … 其余 ").append(ls.length - 60).append(" 个省略\n");
+                        out.setText(sb.toString());
+                    }
+                });
+            }
+        }).start();
+    }
+
     // ---------------------------------------------------------------- ④ 上游抽屉里追加卡片
     private static void addMenuCard(final Activity a) {
         try {
@@ -1272,10 +1692,10 @@ public final class AuroraTerminalBridge {
                     AuroraUi.dp(a, 14), AuroraUi.dp(a, 12));
             card.addView(AuroraUi.text(a, "✦ 极光终端图形面板", 15, AuroraUi.TEXT, true));
             card.addView(AuroraUi.text(a,
-                    "显示 / 命令 / 插件 / 脚本 / 历史 / 设置，全在终端里",
+                    "显示 / 命令 / 插件 / 脚本 / 历史 / 设置 / 表单，全在终端里",
                     11, AuroraUi.SUB, false));
-            String[] ns = {"显示", "命令", "插件", "脚本", "历史", "设置"};
-            final int[] map = {0, 1, 2, 3, 5, 6};
+            String[] ns = {"显示", "命令", "插件", "脚本", "历史", "设置", "表单"};
+            final int[] map = {0, 1, 2, 3, 5, 6, 7};
             for (int i = 0; i < ns.length; i += 3) {
                 LinearLayout row = AuroraUi.row(a);
                 for (int k = 0; k < 3 && i + k < ns.length; k++) {

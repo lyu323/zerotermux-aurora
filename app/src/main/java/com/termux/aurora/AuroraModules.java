@@ -23,7 +23,7 @@ import java.util.Map;
 public final class AuroraModules {
 
     public static final String UPSTREAM_VERSION = "0.118.3.64";
-    static final String AURORA_VERSION = "1.0.8";
+    static final String AURORA_VERSION = "1.0.9";
 
     private AuroraModules() {}
 
@@ -223,36 +223,66 @@ public final class AuroraModules {
     }
 
     // ---------------- ④ 插件速装（v1.0.4：16 → 32，按分组） ----------------
-    public static final String[] PLUGIN_GROUPS = {
-            "基础与仓库", "语言运行时", "服务与网络", "图形与桌面", "效率工具",
+        public static final String[] PLUGIN_GROUPS = {
+            "基础与仓库", "语言运行时", "更多语言", "服务与网络",
+            "网络诊断", "图形与桌面", "效率工具", "文档与效率",
     };
-    public static final String[] PLUGIN_NAMES = {
-            // 基础与仓库
-            "Termux:API 桥接", "X11 图形仓库", "Root 仓库", "换源工具", "基础工具集",
-            "apt 索引更新", "SSH 服务端", "Git",
-            // 语言运行时
-            "Python", "Node.js", "Go", "Rust", "Clang / C/C++", "OpenJDK 17", "PHP", "Ruby",
-            // 服务与网络
-            "Nginx", "MariaDB", "PostgreSQL", "Redis", "FFmpeg", "curl / wget", "OpenSSH 客户端", "frp 客户端",
-            // 图形与桌面
-            "proot-distro 容器", "X11 基础库", "TigerVNC", "Fluxbox 窗口管理器",
-            // 效率工具
-            "Vim", "Tmux", "Htop", "ripgrep / fd",
+        public static final String[] PLUGIN_NAMES = {
+            // 0 基础与仓库
+            "Termux:API 桥接", "X11 图形仓库", "Root 仓库", "换源工具",
+            "基础工具集", "apt 索引更新", "BusyBox",
+            // 7 语言运行时
+            "Python", "Python 包管理", "NumPy", "Node.js", "Node.js LTS",
+            "Go", "Rust", "Clang / C/C++", "OpenJDK 17", "Lua",
+            // 17 更多语言
+            "PHP", "Ruby", "Perl", "Kotlin", "Dart", "Make / CMake", "编译工具链",
+            // 24 服务与网络
+            "Nginx", "MariaDB", "PostgreSQL", "Redis", "SSH 服务端", "SQLite", "frp 客户端",
+            // 31 网络诊断
+            "curl / wget", "Nmap", "DNS 工具", "netcat", "Socat", "inetutils", "IP 路由工具",
+            // 38 图形与桌面
+            "proot-distro 容器", "X11 基础库", "TigerVNC", "Fluxbox",
+            "Termux:X11", "FFmpeg", "ImageMagick",
+            // 45 效率工具
+            "Vim", "Neovim", "Tmux", "Htop", "ripgrep / fd", "jq / fzf", "tree / bat",
+            // 52 文档与效率
+            "ncdu", "less / man", "zip / unzip / tar", "strace / file",
     };
-    public static final String[] PLUGIN_CMDS = {
+        public static final String[] PLUGIN_CMDS = {
+            // 0
             "pkg install termux-api", "pkg install x11-repo", "pkg install root-repo",
             "pkg install termux-tools", "pkg install coreutils findutils grep sed gawk",
-            "pkg update -y && pkg upgrade -y", "pkg install openssh", "pkg install git",
-            "pkg install python", "pkg install nodejs", "pkg install golang", "pkg install rust",
-            "pkg install clang", "pkg install openjdk-17", "pkg install php", "pkg install ruby",
-            "pkg install nginx", "pkg install mariadb", "pkg install postgresql", "pkg install redis",
-            "pkg install ffmpeg", "pkg install curl wget", "pkg install openssh", "pkg install frp",
+            "pkg update -y && pkg upgrade -y", "pkg install busybox",
+            // 7
+            "pkg install python", "pkg install python-pip", "pkg install python-numpy",
+            "pkg install nodejs", "pkg install nodejs-lts", "pkg install golang",
+            "pkg install rust", "pkg install clang", "pkg install openjdk-17",
+            "pkg install lua",
+            // 17
+            "pkg install php", "pkg install ruby", "pkg install perl",
+            "pkg install kotlin", "pkg install dart", "pkg install make cmake ninja",
+            "pkg install binutils",
+            // 24
+            "pkg install nginx", "pkg install mariadb", "pkg install postgresql",
+            "pkg install redis", "pkg install openssh", "pkg install sqlite",
+            "pkg install frp",
+            // 31
+            "pkg install curl wget", "pkg install nmap", "pkg install dnsutils",
+            "pkg install netcat-openbsd", "pkg install socat", "pkg install inetutils",
+            "pkg install iproute2",
+            // 38
             "pkg install proot-distro", "pkg install x11-repo && pkg install libx11",
-            "pkg install tigervnc", "pkg install fluxbox",
-            "pkg install vim", "pkg install tmux", "pkg install htop", "pkg install ripgrep fd",
+            "pkg install tigervnc", "pkg install fluxbox", "pkg install termux-x11-nightly",
+            "pkg install ffmpeg", "pkg install imagemagick",
+            // 45
+            "pkg install vim", "pkg install neovim", "pkg install tmux", "pkg install htop",
+            "pkg install ripgrep fd", "pkg install jq fzf", "pkg install tree bat",
+            // 52
+            "pkg install ncdu", "pkg install less man", "pkg install zip unzip tar",
+            "pkg install strace file",
     };
     /** 每组起始下标，用于 UI 分组渲染。 */
-    public static final int[] PLUGIN_GROUP_START = {0, 8, 16, 24, 28};
+    public static final int[] PLUGIN_GROUP_START = {0, 7, 17, 24, 31, 38, 45, 52};
 
     // ---------------- ⑤ 脚本库（v1.0.4：6 → 10） ----------------
     public static final String[] SCRIPT_NAMES = {
@@ -288,10 +318,12 @@ public final class AuroraModules {
                     + "echo '== 路由 =='; ip route 2>/dev/null || route\n"
                     + "echo '== 连通 =='; ping -c 3 223.5.5.5\n",
             "#!/data/data/com.termux/files/usr/bin/sh\n"
-                    + "pkg install -y python\n"
-                    + "python -m ensurepip --upgrade 2>/dev/null || true\n"
-                    + "pip install --upgrade pip\n"
-                    + "python --version\n",
+                    + "echo '== Python 环境（v1.0.9 修复）=='\n"
+                    + "pkg install -y python python-pip\n"
+                    + "python --version\n"
+                    + "python -m pip --version\n"
+                    + "echo 'Termux 的 pip 由 python-pip 包提供，禁止自升级；"
+                    + "不要再跑 pip install --upgrade pip'\n",
             "#!/data/data/com.termux/files/usr/bin/sh\n"
                     + "pkg install -y nodejs\n"
                     + "node --version && npm --version\n",
@@ -305,13 +337,20 @@ public final class AuroraModules {
                     + "wc -l ~/packages-backup.txt\n",
     };
 
+    /** v1.0.9：纯 ASCII 文件名，避免中文在窄屏折行看起来像命令被截断（图117）。 */
+    public static final String[] SCRIPT_FILES = {
+            "update", "env", "ssh", "devtools", "clean",
+            "network", "python", "node", "nginx", "packages",
+    };
+
     public static String saveScript(Context c, int idx) {
         // v1.0.7：外部若传越界下标，安全回退到第 0 段，不再抛异常
         int safe = (idx < 0 || idx >= SCRIPT_NAMES.length
                 || idx >= SCRIPT_BODIES.length) ? 0 : idx;
         File d = scriptsDir(c);
         if (!ensureDir(d)) return null;
-        String name = new String(SCRIPT_NAMES[safe]).replaceAll("[^A-Za-z0-9_\\u4e00-\\u9fa5]", "_");
+        int fi = safe < SCRIPT_FILES.length ? safe : 0;
+        String name = String.format(java.util.Locale.US, "%02d_%s", fi, SCRIPT_FILES[fi]);
         File f = new File(d, "aurora_" + name + ".sh");
         if (!writeText(f, SCRIPT_BODIES[safe])) return null;
         try { f.setExecutable(true, false); } catch (Throwable ignored) {}
@@ -404,6 +443,37 @@ public final class AuroraModules {
         String d = readText(sourcesFile(c), 4096);
         s.append(d == null ? "(无)\n" : d);
         return s.toString();
+    }
+
+    // ---------------- ④b v1.0.9：组合安装 + 图形化读已装包 ----------------
+    public static final String[] COMBO_NAMES = {
+            "基础开发", "Web 后端", "数据科学", "网络工具",
+    };
+    public static final String[] COMBO_CMDS = {
+            "pkg install -y git python nodejs clang vim tmux curl wget",
+            "pkg install -y python nodejs nginx redis sqlite git",
+            "pkg install -y python python-pip python-numpy jq",
+            "pkg install -y curl wget nmap dnsutils netcat-openbsd iproute2",
+    };
+
+    /**
+     * v1.0.9：不敲命令也能看已装包。用系统 sh 调用户态 dpkg-query，
+     * 结果只是本地文本，不联网、不读隐私、不写外部存储。
+     * 返回 null 表示 bootstrap 未解压或读取失败。
+     */
+    public static String installedPackages(Context c) {
+        File q = new File(filesDir(c), "usr/bin/dpkg-query");
+        if (!q.isFile()) return null;
+        try {
+            String cmd = q.getAbsolutePath()
+                    + " -W -f='${binary:Package}\\n' 2>/dev/null | sort";
+            AuroraTools.Result r = AuroraTools.run(cmd, 8, null, null);
+            if (r == null || r.output == null || r.output.trim().length() == 0)
+                return null;
+            return r.output;
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     // ---------------- ⑤ v1.0.8 新增：历史 / 备份 / 环境信息 ----------------

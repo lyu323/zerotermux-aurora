@@ -184,3 +184,18 @@ TermuxGuideActivity / shortcuts.xml 三个快捷方式 / 工具箱 / 文件浏�
 | CI | tag 与资产名同步 v1.0.8 |
 
 上游 **2055 个文件逐字未改**，11 个受控改动全在白名单，功能入口零删除。
+
+## v1.0.9 增量
+
+| 范围 | 变化 |
+| --- | --- |
+| `AuroraModules.java` | 修 `SCRIPT_BODIES[6]` 的 pip 自升级；新增 `SCRIPT_FILES`（10 个 ASCII 名）；`saveScript` 改纯 ASCII 文件名；插件 32→56、分组 5→8、GROUP_START 重算；新增 `COMBO_NAMES/COMBO_CMDS`（4 套）、`installedPackages()`（本地 dpkg-query） |
+| `term/AuroraTerminalBridge.java` | TABS 7→8；新增 `fillForms` + `FormBuilder/formInput/formPreview/quoteArg/sanitizePort/updateForm/bindForm/runForm/opChips/formPkg/formPath/formService/showInstalled`；HUD 默认关+压薄；悬浮球缩小；Tab 自动滚动；字号三档预设；脚本栏 ASCII 说明；插件栏组合安装 + 图形化已装包；抽屉卡片 7 入口 |
+| `AuroraHomeActivity.java` | 关于页 v1.0.9 记录 |
+| `AuroraTools.java` | 版本 1.0.9 |
+| `app/build.gradle` | `versionCode 125` / `versionName "1.0.9"` |
+| `SECURITY_AUDIT.md` | 追加 v1.0.9 复核 |
+| `assert_release.py` | 8 栏 / 表单 / 参数转义 / 56 插件 / 4 组合 / 已装包 / pip 修复 / HUD 默认关 等断言 |
+| CI | tag、资产名、Release NOTES 同步 v1.0.9 |
+
+上游 **2055 个文件逐字未改**，11 个受控改动全在白名单，功能入口零删除。

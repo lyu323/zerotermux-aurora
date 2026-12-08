@@ -255,3 +255,47 @@ python3 scripts/verify_upstream.py
 `getFilesDir()/home/aurora-data/` 私有目录；极光层仍 **0 网络请求 / 0 数据外发 /
 0 动态加载 / 0 新权限 / 0 硬编码凭据**；唯一新增的 Android API 是 `AlertDialog`
 （本地确认框）、`StatFs`（本地磁盘）、`MotionEvent`（拖动），均不涉及数据出 App。
+
+## v1.0.9 命令行图形化 + 修图117
+
+### ① 第 8 栏「表单」：不用手打命令行
+| 表单 | 填什么 | 生成什么 |
+| --- | --- | --- |
+| 包管理 pkg | 操作（安装/卸载/搜索/查看/更新索引/升级/清理）+ 包名 | `pkg install -y 'git'` 等 |
+| Python 包 | 库名 | `python -m pip install 'requests'` |
+| Git | 仓库 URL | `git clone '...'` |
+| 一键起服务 | 端口 + Python/PHP/BusyBox | `python -m http.server 8080 --bind 0.0.0.0` 等 |
+| 路径操作 | 路径 + cd/ls/mkdir/cat/du | `ls -la '~/projects'` 等 |
+| 自定义模板 | 模板 + 参数 | `{ARG}` 替换成参数 |
+
+**交互**：选操作 → 填参数 → 预览框实时显示最终命令 → 点「▶ 执行预览命令」。
+参数统一用**单引号**包裹并转义内部单引号，含 `&`、`|`、`;` 也不会被 shell 拆开或注入；
+预览里看到什么就执行什么，不猜、不拼黑盒命令。所有命令仍走 `inject()`，
+因此自动记历史、可选二次确认、终端不可用时自动复制。
+
+### ② 图117 的几个真问题
+- **`ERROR: Installing pip is forbidden, this will break the python-pip package (Termux)`**
+  → 是脚本库「Python 环境」里 `pip install --upgrade pip` 触发的。Termux 的 pip 由
+  `python-pip` 包提供，**禁止自升级**。已删掉那两行，改成 `pkg install -y python python-pip`
+  + `python -m pip --version`，并补一句人话说明。
+- **`sh ~/aurora-scripts/aurora` 换行 `境.sh`** → 不是命令被截断，是窄屏**折行**，
+  但中文文件名让折行看起来特别像坏了。脚本文件名改成纯 ASCII
+  （`aurora_06_python.sh` 等 10 个），并在显示栏加 **10/14/18sp 三档字号预设**。
+- **顶部青色圆角状态条挤掉终端第一行** → 默认改为**隐藏**，开启时也压成
+  2dp 贴边细条、去掉大圆角。「工具」「设置」栏随时可再打开。
+- **`No mirror or mirror group selected`** → 仍是上游 termux-tools 的提示，不是崩溃；
+  工具栏「🪞 官方换源」注入 `termux-change-repo` 照旧可用。
+- 右上角那个小说悬浮窗是**手机上其它应用的系统悬浮窗**，不是本 App 的层，
+  本 App 管不到也不去动它。
+
+### ③ 更多插件 / 模块
+- 插件 **32 → 56 项**，分组 **5 → 8 组**：基础与仓库 / 语言运行时 / 更多语言 /
+  服务与网络 / 网络诊断 / 图形与桌面 / 效率工具 / 文档与效率
+- 新增 **4 套一键组合安装**：基础开发 / Web 后端 / 数据科学 / 网络工具
+- 新增 **「已装包」图形化读取**：子线程调本地 `dpkg-query`，结果直接显示在面板里，
+  不用敲命令、不联网、不写外部存储；bootstrap 未解压时给可解释提示
+- 包名以 Termux 官方仓库为准，万一某个包改名，`pkg search <关键字>` 表单可直接查
+
+### ④ UI / 细节
+8 栏横滑自动滚到选中项、悬浮球 44→38dp 且更淡、抽屉卡片 6→7 入口、
+脚本栏显示 ASCII 文件全名（长按）、每栏渲染异常仍只在该栏提示。

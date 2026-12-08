@@ -1,7 +1,7 @@
-# v1.0.8 受控上游改动允许清单（扫描全部与基线不同的文件）
+# v1.0.9 受控上游改动允许清单（扫描全部与基线不同的文件）
 # 原始SHA  允许后SHA  文件  说明
 
-8516d8b06cf335acb7c7bf81c7927731a29f59feaae98a4b4dc3a73997f2665b  a3b27c7a2e29c3b48bf8fe1dea2e43a8883e53045e6f3b4487221cdcec65cfc8  app/build.gradle  versionCode 124 / versionName 1.0.8
+8516d8b06cf335acb7c7bf81c7927731a29f59feaae98a4b4dc3a73997f2665b  59519ff42a735f1afa785eccd6b864c4a2e7d6a190f334d09f2a15ecd93bd6ee  app/build.gradle  versionCode 125 / versionName 1.0.9
 e3c6afd8a510a74ff5afaa0c0bd0b65bd9c9dd864aab8bae2365bfeb53dfdc31  49eb45e0a14530983809370e8cdd47020f933f70a6e60ae576b9ebc82468e43c  app/src/main/AndroidManifest.xml  版本/名称/图标/单入口/提示条/抽屉键栏配色/3 个图形 Activity
 683f2427c6bbb400695a83e24fd05f4deca237ccc06010167353667c34b8966d  9c15d34eea1b5936d0edf8abfdaf2d2bf69adb8661786bb22a08a0d67e1c4db6  app/src/main/java/com/termux/app/TermuxActivity.java  onCreate 末尾纯追加 3 行（移除后 hash 等于上游基线）
 f2e3798cf75e990e9cf314eff7b02876cbf6165945f65481002aea618b859f1d  e28ca8fe66fcefb28cc6282bf3dd12f2da40d12b2917b89ef86db4bf9d17cd07  app/src/main/res/layout/activity_termux.xml  版本/名称/图标/单入口/提示条/抽屉键栏配色/3 个图形 Activity
