@@ -61,3 +61,12 @@ App 内「关于 → 法律声明」按 GPLv3 要求展示了交互式声明。
 `AndroidManifest.xml` 仅追加 3 条不带 LAUNCHER 的声明；上游 Java / Kotlin /
 资源引用与全部功能入口未改动、未删除。`doubleClicke()` 与 `DrawerConsumer`
 原样保留，双击等手势继续可用。GPL-3.0-only 授权与上游许可证声明适用范围不变。
+
+
+## v1.0.6 说明
+
+本版新增的图形化全部挂载在 `TermuxActivity` 内，不是独立界面。
+`TermuxActivity.java` 仅在 `onCreate` 末尾纯追加一行调用，移除该追加后文件
+SHA-256 与上游基线一致，可验证上游任何原有逻辑、权限声明与功能入口均未删除、
+未修改。`doubleClicke()` / `DrawerConsumer` / 全部上游菜单与工具箱照旧可用。
+GPL-3.0-only 授权与上游许可证声明适用范围不变。

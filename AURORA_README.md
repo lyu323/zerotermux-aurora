@@ -102,10 +102,10 @@ python3 scripts/verify_upstream.py
 | 位置 | 之前 | 现在 |
 | --- | --- | --- |
 | 桌面启动器 | 极光终端 / 薄荷图标 | 极光终端 / 薄荷图标 |
-| 系统「应用信息」 | ZeroTermux / 黑图标 / 0.118.3.64 | **极光终端 / 薄荷图标 / 1.0.5** |
+| 系统「应用信息」 | ZeroTermux / 黑图标 / 0.118.3.64 | **极光终端 / 薄荷图标 / 1.0.6** |
 | 上游关于页 | ZeroTermux | 极光终端（app_name 统一） |
 
-`versionCode 118 → 121`，`versionName "0.118.3.64" → "1.0.5"`；上游 `validateVersionName()`
+`versionCode 118 → 122`，`versionName "0.118.3.64" → "1.0.6"`；上游 `validateVersionName()`
 本身是空实现，换版本名不会触发构建失败。包名 `com.termux` 与签名证书不变。
 
 
@@ -152,3 +152,35 @@ python3 scripts/verify_upstream.py
 
 **如实边界**：实验室不内置编译器/解释器、不下载二进制、不提权；探测 ✗ 就在完整终端
 `pkg install` 装一次。极光层只写配置和脚本，不接管用户态。
+
+
+## v1.0.6 纠偏：图形化在「完整终端」里
+
+上一版把新手引导、图形外观、代码实验室做成了独立界面，**理解偏了**。
+本版不再给终端之外加新界面，所有东西都装进 `TermuxActivity` 本体：
+
+| 终端内新增 | 说明 |
+| --- | --- |
+| 顶部状态条 | 会话 pid / 架构 / 时钟，⚙ 直接开面板，可 × 隐藏 |
+| 右下 ⚙ 悬浮球 | 常驻、不挡输入，点开半屏控制台 |
+| 半屏图形控制台 | 显示 / 命令 / 插件 / 脚本 / 工具 五栏 |
+| 上游左抽屉卡片 | 图114 那个菜单里多一张「✦ 极光终端图形面板」 |
+
+**显示栏**：字号滑块调 `TerminalView.setTextSize()` **实时生效**；4 套配色写
+`colors.properties`、4 套外观预设写 `termux.properties`（键名逐字取自上游
+`TermuxPropertyConstants`），配「↻ 重进终端」按钮。
+
+**命令 / 插件 / 脚本栏**：30 条速查、32 项 `pkg install`、10 段脚本，点一下
+调用 `TerminalView.sendTextToTerminal(cmd + "\n")` **直接写进当前会话执行**，
+不是复制到剪贴板、不是跳到别的页面。脚本先存到 `~/aurora-scripts/` 再注入 `sh` 运行。
+
+**工具栏**：Ctrl+C（`TerminalSession.write(new byte[]{3})`）、清屏、
+复制当前屏幕文本（`getVisibleTerminalText()`）、自定义命令收藏、
+以及上游左抽屉 / 右菜单 / 工具箱 / 键盘的图形化直达（调用 `doubleClicke(x)`，
+手势本身一个没删）。
+
+**上游零删除的硬证明**：`TermuxActivity.onCreate` 末尾只**纯追加 3 行**
+（空行 + 注释 + 一行 `AuroraTerminalBridge.attach(this)`）。把这 3 行移除后，
+文件 SHA-256 与 `UPSTREAM_INTEGRITY.txt` 记录的上游基线**完全相等**；
+`assert_release.py` 每轮 CI 都核验这一点。2055 个上游文件逐字未改，
+11 个受控改动全在白名单内。

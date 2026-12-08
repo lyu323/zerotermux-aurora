@@ -406,6 +406,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Send the {@link TermuxConstants#BROADCAST_TERMUX_OPENED} broadcast to notify apps that Termux
         // app has been opened.
         TermuxUtils.sendTermuxOpenedBroadcast(this);
+
+        // 极光 v1.0.6 纯追加：终端内图形化面板（上游逻辑一字未删）
+        com.termux.aurora.term.AuroraTerminalBridge.attach(this);
     }
 
     @Override

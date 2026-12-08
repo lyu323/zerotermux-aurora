@@ -610,6 +610,24 @@ public class AuroraHomeActivity extends Activity {
         hero.addView(guideBtn);
         p.addView(hero, AuroraUi.lp(this, 14));
 
+        // v1.0.6：明确告诉用户「图形化在完整终端里」，不再另开界面
+        LinearLayout termCard = AuroraUi.card(this);
+        termCard.addView(AuroraUi.sectionRow(this, "⌨ 终端里的图形面板", "本版重点"));
+        termCard.addView(AuroraUi.text(this,
+                "这一版没有再给你加新界面。显示调节、30 条命令、32 项插件、10 段脚本、"
+                        + "自定义命令、终端操作，全部搬进「完整终端」：\n"
+                        + "· 顶部状态条 + 右下角 ⚙ 悬浮球打开半屏控制台\n"
+                        + "· 命令点一下直接注入当前会话执行，不是复制\n"
+                        + "· 图114 那个上游抽屉里也多了一张「极光终端图形面板」卡片",
+                12, AuroraUi.SUB, false));
+        termCard.addView(AuroraUi.space(this, 10));
+        TextView goTerm = AuroraUi.button(this, "▶ 进入完整终端（图形面板在里面）", true);
+        goTerm.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openOriginal(); }
+        });
+        termCard.addView(goTerm);
+        p.addView(termCard, AuroraUi.lp(this, 14));
+
         LinearLayout c = AuroraUi.card(this);
         c.addView(AuroraUi.sectionRow(this, "当前状态", "v" + AuroraTools.AURORA_VERSION));
         envText = AuroraUi.text(this, envLines(e), 12, AuroraUi.TEXT, false);
@@ -1625,29 +1643,29 @@ public class AuroraHomeActivity extends Activity {
         c2.addView(AuroraUi.text(this,
                 "解除「不改上游」限制后，所有改动都落在 scripts/allowed_upstream_patches.txt "
                         + "白名单里，且只动元数据与视觉，任何类、方法、资源引用、功能入口都没删：\n\n"
-                        + "① build.gradle：versionCode 121 / versionName 1.0.5\n"
-                        + "② 5 个 values*/strings.xml：app_name + 抽屉优先提示文案\n"
+                        + "① build.gradle：versionCode 122 / versionName 1.0.6\n"
+                        + "② 5 个 values*/strings.xml：app_name + 终端图形面板提示文案\n"
                         + "③ AndroidManifest：application 的 icon / roundIcon\n"
                         + "④ activity_termux.xml：仅 double_tishi 提示 View 的位置与视觉\n"
                         + "⑤ layout_menu_all.xml / 额外键栏 XML：卡片与背景配色\n"
                         + "⑥ 新增 drawable/zt_hint_bg.xml（提示卡片底）\n"
-                        + "⑦ 引导页 LAUNCHER→DEFAULT、追加极光首页 + 3 个图形化 Activity（早期版本）\n\n"
+                        + "⑦ 引导页 LAUNCHER→DEFAULT、追加极光首页与 3 个图形 Activity\n       ⑧ TermuxActivity.onCreate 末尾纯追加 1 行（移除后 hash = 上游基线）\n\n"
                         + "其余上游文件逐字未改，verify_upstream.py 逐项校验原始与允许后 hash。\n"
                         + "上游基线版本 " + AuroraModules.UPSTREAM_VERSION + " 如实保留。",
                 12, AuroraUi.SUB, false));
         p.addView(c2, AuroraUi.lp(this, 14));
 
         LinearLayout c4 = AuroraUi.card(this);
-        c4.addView(AuroraUi.sectionRow(this, "v1.0.5 更新记录", "本版"));
+        c4.addView(AuroraUi.sectionRow(this, "v1.0.6 更新记录", "本版"));
         c4.addView(AuroraUi.text(this,
-                "· 新增 ☰ 图形抽屉：主入口不再靠双击 / 音量键 / 双指手势\n"
-                        + "· 抽屉里直达 9 个上游原版 Activity（设置 / X11 / 容器 / 换源…），一个没删\n"
-                        + "· 新增 🆕 新手引导：4 步 + 一键配置 + 黑话对照表\n"
-                        + "· 新增 🎨 图形化终端外观：滑块 + 实时预览，替代手改 properties\n"
-                        + "· 新增 🧪 代码实验室：C / Python / Node / Shell 写完就跑，实探运行时\n"
-                        + "· 抽屉内命令搜索：30 条速查按关键字过滤，点结果直接执行\n"
-                        + "· 原双击对应的快捷栏 / 工具箱 / 文件浏览器全部有图形替代\n"
-                        + "· 上游提示文案改成抽屉优先；手势逻辑一行未动",
+                "· 纠偏：图形化装进「完整终端」，不再另开引导页/抽屉当终端\n"
+                        + "· 终端新增：顶部状态条、右下 ⚙ 悬浮球、半屏图形控制台（5 栏）\n"
+                        + "· 显示栏：字号滑块实时改 TerminalView、4 套配色、4 套外观预设\n"
+                        + "· 命令/插件/脚本：30 条 / 32 项 / 10 段，点击直接注入当前会话执行\n"
+                        + "· 工具栏：Ctrl+C、清屏、复制屏幕、自定义命令、上游菜单/工具箱直达\n"
+                        + "· 图114 上游左抽屉里追加「极光终端图形面板」卡片\n"
+                        + "· TermuxActivity 仅纯追加 1 行调用；移除后 hash 等于上游基线，\n"
+                        + "  数学证明上游逻辑一字未删、功能全部保留",
                 12, AuroraUi.SUB, false));
         p.addView(c4, AuroraUi.lp(this, 14));
 

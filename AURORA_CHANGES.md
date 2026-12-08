@@ -133,3 +133,18 @@ TermuxGuideActivity / shortcuts.xml 三个快捷方式 / 工具箱 / 文件浏�
 | `assert_release.py` | 新增抽屉 / 3 个 Activity / 手势零删除 / 搜索等断言 |
 
 上游 **2056 个文件逐字未改**，10 个受控改动全在白名单，功能入口零删除。
+
+
+## v1.0.6 增量（纠偏：全部落在终端）
+
+| 范围 | 变化 |
+| --- | --- |
+| 新增 `term/AuroraTerminalBridge.java` | 顶部状态条 / ⚙ 悬浮球 / 半屏 5 栏控制台 / 上游抽屉卡片；命令经 `sendTextToTerminal` 真注入 |
+| `TermuxActivity.java` | **onCreate 末尾纯追加 3 行**，移除后 hash = 上游基线（数学证明零删除） |
+| `app/build.gradle` | `versionCode 122` / `versionName "1.0.6"` |
+| 5 个 `values*/strings.xml` | 提示改「右下 ⚙ 终端图形面板」，双击仍可用 |
+| `AuroraHomeActivity.java` | 总览页加「▶ 进入完整终端（图形面板在里面）」卡；关于页改 v1.0.6 记录 |
+| `assert_release.py` | 新增「移除追加行后 hash == 基线」强校验 + 桥接类断言 |
+| `apply_v106_patches.py` | 幂等受控补丁，允许清单扫描全部与基线不同的文件 |
+
+上游 **2055 个文件逐字未改**，11 个受控改动全在白名单，功能入口零删除。

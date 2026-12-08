@@ -547,7 +547,7 @@
     <string name="获取线上">Obter online</string>
     <string name="线上脚本">Script online</string>
     <string name="本地脚本">Script local</string>
-    <string name="请双击命令窗口试试">Dica: toque no menu superior para todos os paineis | toque duplo ainda funciona</string>
+    <string name="请双击命令窗口试试">Dica: engrenagem inferior abre o painel grafico no terminal | toque duplo ainda funciona</string>
     <string name="Zero论坛">Fórum</string>
     <string name="ZeroTermux论坛">Fórum do ZeroTermux</string>
 

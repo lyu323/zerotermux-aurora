@@ -1,13 +1,14 @@
-# v1.0.5 受控上游改动允许清单（扫描全部与基线不同的文件）
+# v1.0.6 受控上游改动允许清单（扫描全部与基线不同的文件）
 # 原始SHA  允许后SHA  文件  说明
 
-8516d8b06cf335acb7c7bf81c7927731a29f59feaae98a4b4dc3a73997f2665b  d3ed7afadefca5d7f5159049336e7c6867a1f41036df28bd081f6fb1941f8c4f  app/build.gradle  versionCode 120->121; versionName 1.0.4->1.0.5
-e3c6afd8a510a74ff5afaa0c0bd0b65bd9c9dd864aab8bae2365bfeb53dfdc31  49eb45e0a14530983809370e8cdd47020f933f70a6e60ae576b9ebc82468e43c  app/src/main/AndroidManifest.xml  追加 3 个极光图形 Activity（不带 LAUNCHER）
-f2e3798cf75e990e9cf314eff7b02876cbf6165945f65481002aea618b859f1d  e28ca8fe66fcefb28cc6282bf3dd12f2da40d12b2917b89ef86db4bf9d17cd07  app/src/main/res/layout/activity_termux.xml  累积受控改动（单入口 / 名称图标 / 提示条 / 抽屉与键栏配色）
-879f5e1fd8748a38be93a4c2068ba9dca8607a05628bbcd59c4c7a5a661008d8  f12cd9ae17b591dea7eccf8c17b9203c8c905177d453311c85c2f7cf42e3f682  app/src/main/res/layout/layout_menu_all.xml  累积受控改动（单入口 / 名称图标 / 提示条 / 抽屉与键栏配色）
-3c3971a6459a57b37d280800434ecfbe6b6fd8347e4623b3604437f4f66187b1  5bb9a75d88d9b9458f944a7b665d4e91d0cbbbae9bcf7a5feecd462629d3e94a  app/src/main/res/layout/view_terminal_toolbar_extra_keys.xml  累积受控改动（单入口 / 名称图标 / 提示条 / 抽屉与键栏配色）
-f26828dafdccbcf7d48b2f6d2ffc9c02d55e304a05b77f2e872be2683e7cf95f  1151010e39c7533ded0e6e0b05a73654774b59f4f18e2d135df73923b0aed55a  app/src/main/res/values-en/strings.xml  提示文案改抽屉优先（手势功能未删）
-f7017d66a79900d051d7932a853c706af130b646591f644944472197567d2b60  a584423a6ce9e2be7fbd34d6891cfaf310675171bc009a521c79737153eebb60  app/src/main/res/values-in/strings.xml  提示文案改抽屉优先（手势功能未删）
-ec90c3bfbaa71707b3b1d4f4e78a4899f8281226863e9b029a88cbe2d21799ec  67e2b2e7165247c0373f9cad1434a6cbb59cd37669909876865a4195f519f411  app/src/main/res/values-pt-rBR/strings.xml  提示文案改抽屉优先（手势功能未删）
-d87cd486bc4ff40ddf66add74114c17c8c61db35e1041f67a3b9f50766e83b6a  1d4806ef2b6286e33befc5d0b1cc0f9f02fba3fa61194f2d5fc6e5ce7c1481ed  app/src/main/res/values-zh-rCN/strings.xml  提示文案改抽屉优先（手势功能未删）
-09bd278040f538c105b06102665de77ba1b0d5ddc30f0588f2350289f4513f11  4b66b31556e0657cb8386a86193e38185c25164f676d4f166f56ae438490909c  app/src/main/res/values/strings.xml  提示文案改抽屉优先（手势功能未删）
+8516d8b06cf335acb7c7bf81c7927731a29f59feaae98a4b4dc3a73997f2665b  4fc67de43f097b4949c2182aca27a6bd0ebba553b1334191e5078411ffcec1a0  app/build.gradle  versionCode 121->122; versionName 1.0.5->1.0.6
+e3c6afd8a510a74ff5afaa0c0bd0b65bd9c9dd864aab8bae2365bfeb53dfdc31  49eb45e0a14530983809370e8cdd47020f933f70a6e60ae576b9ebc82468e43c  app/src/main/AndroidManifest.xml  累积受控改动（版本/名称/图标/单入口/提示条/抽屉键栏配色/3 个图形 Activity）
+683f2427c6bbb400695a83e24fd05f4deca237ccc06010167353667c34b8966d  9c15d34eea1b5936d0edf8abfdaf2d2bf69adb8661786bb22a08a0d67e1c4db6  app/src/main/java/com/termux/app/TermuxActivity.java  onCreate 末尾纯追加 3 行（移除后 hash 必须等于上游基线）
+f2e3798cf75e990e9cf314eff7b02876cbf6165945f65481002aea618b859f1d  e28ca8fe66fcefb28cc6282bf3dd12f2da40d12b2917b89ef86db4bf9d17cd07  app/src/main/res/layout/activity_termux.xml  累积受控改动（版本/名称/图标/单入口/提示条/抽屉键栏配色/3 个图形 Activity）
+879f5e1fd8748a38be93a4c2068ba9dca8607a05628bbcd59c4c7a5a661008d8  f12cd9ae17b591dea7eccf8c17b9203c8c905177d453311c85c2f7cf42e3f682  app/src/main/res/layout/layout_menu_all.xml  累积受控改动（版本/名称/图标/单入口/提示条/抽屉键栏配色/3 个图形 Activity）
+3c3971a6459a57b37d280800434ecfbe6b6fd8347e4623b3604437f4f66187b1  5bb9a75d88d9b9458f944a7b665d4e91d0cbbbae9bcf7a5feecd462629d3e94a  app/src/main/res/layout/view_terminal_toolbar_extra_keys.xml  累积受控改动（版本/名称/图标/单入口/提示条/抽屉键栏配色/3 个图形 Activity）
+f26828dafdccbcf7d48b2f6d2ffc9c02d55e304a05b77f2e872be2683e7cf95f  df4018f1bf6c6027aa9b6be477639a9a1ecbbd963859179afb69fce7c81307e6  app/src/main/res/values-en/strings.xml  终端提示改图形面板优先（手势功能未删）
+f7017d66a79900d051d7932a853c706af130b646591f644944472197567d2b60  f0de9c86afe908e917b807183d455e11e6b8753c28d6c83fed3589f4190df6cf  app/src/main/res/values-in/strings.xml  终端提示改图形面板优先（手势功能未删）
+ec90c3bfbaa71707b3b1d4f4e78a4899f8281226863e9b029a88cbe2d21799ec  332bd3defc1ab67b8a4f31ac632b33f9f50523063d36f92e24d3397cd6dc1bd8  app/src/main/res/values-pt-rBR/strings.xml  终端提示改图形面板优先（手势功能未删）
+d87cd486bc4ff40ddf66add74114c17c8c61db35e1041f67a3b9f50766e83b6a  c4354ee425d6418243ed9dbb3bcba6d2aa29ebbe0c3aa5a1c548788daefa6848  app/src/main/res/values-zh-rCN/strings.xml  终端提示改图形面板优先（手势功能未删）
+09bd278040f538c105b06102665de77ba1b0d5ddc30f0588f2350289f4513f11  307363542ed4d182f132d4121ace7835dfde5daf46f79a35e56f5e5225d59655  app/src/main/res/values/strings.xml  终端提示改图形面板优先（手势功能未删）
