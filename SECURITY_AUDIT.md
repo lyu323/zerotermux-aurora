@@ -165,3 +165,40 @@ python3 scripts/verify_upstream.py    # 上游 2055 文件逐字未改 + 11 处�
 
 结论不变：**未在极光新增层发现恶意代码**。上游 27 权限 / 155 域名 /
 公开 `phone.jks` 私钥仍是上游既有事实，不替上游背书。
+
+## v1.1.1 复核（底部手势抽屉 / 输出图形化 / BoomWindow 受控改动后重扫）
+
+| 检查项 | 结果 |
+| --- | --- |
+| 极光层 8 个 Java 文件 + 1 处上游 Java 重新扫描 | 网络请求 API **0**、数据外发 API **0**、动态加载 **0**、加密混淆 **0** |
+| 硬编码凭据 | **0** |
+| 反射 | 仍只有 `addMenuCard()` 的 1 处 `getDeclaredField`；上游 Activity 直达用 `Intent.setClassName(a, "com.termux." + 固定白名单类名)`，不做动态加载、不含用户输入 |
+| 手势观察器 | `decorView.setOnTouchListener` 的 `onTouch()` **恒返回 false**，不消费事件；只读 `getRawX/getRawY`，不记录、不持久化、不上传；`GESTURE_INSTALLED` 与 `PROGRESS_LOOPS` 均为 `WeakHashMap`，不泄漏 Activity |
+| 屏幕文本读取 | `getVisibleTerminalText()` 仅在用户打开抽屉（进度卡 1.2s 刷新）或点「输出速览 / 复制屏 / 存屏」时调用；结果只在本地 UI 显示 / 写 App 私有 `home/aurora-logs/` / 放剪贴板（**写**，从不读剪贴板内容） |
+| 进度解析 | `AuroraModules.outputStats()` 是纯字符串正则解析，**不执行 shell、不启动进程、不联网**；上限 60000 字符、只取最后 90 行 |
+| 命令拼装器 | 参数仍走 `quoteArg()` 单引号转义；「仅预览」开关打开时 `runForm()` 直接返回，不注入；所有注入仍走 `inject()` 的空串/2048 防御 + 可选二次确认 + 历史记录 |
+| 上游 Activity 直达 | 类名是代码内固定白名单（9 个，逐字取自上游 Manifest），不接受外部输入；`startActivity` 失败只 toast，不崩溃 |
+| **BoomWindow 受控改动** | 只把空列表 `title` 的文案/字号/padding/ellipsize/父容器 alpha 改小，并加 `setOnClickListener → mPopupWindow.dismiss()`；上游「无自定义命令时显示提示」功能、SSH 列表、命令列表、全部点击逻辑一字未删 |
+| 新增文件写入 | 无新增文件（进度卡只在内存刷新） |
+| 权限 | 极光层仍 **0 项新增**；Manifest 里 27 项全部是上游既有 |
+
+结论不变：**未在极光新增层发现恶意代码**。上游 27 权限 / 155 域名 /
+公开 `phone.jks` 私钥仍是上游既有事实，不替上游背书。
+
+## v1.2.0 复核（命令行图形化 / 内网穿透 / 上游信息卡后重扫）
+
+| 检查项 | 结果 |
+| --- | --- |
+| 极光层重新全量扫描 | 网络请求 API **0**、数据外发 API **0**、动态加载 **0**、加密混淆 **0** |
+| 硬编码凭据 | **0** |
+| 反射 | 仍只有 `addMenuCard()` 的 1 处 `getDeclaredField` |
+| 新增 API | `HorizontalScrollView`（管道 chip 横滑）、`EditText`/`TextView` 预览、`ClipboardManager` 复制 —— 均本地 UI |
+| **命令拼装约束** | `pipelineCommand()` 纯字符串拼接；关键字经 `quoteArg()` 单引号转义；基础命令与管道都是**固定白名单常量**，不接受自由输入组合成任意 shell |
+| **内网穿透约束** | `tunnelCommand()` 只返回 4 条固定模板文本 + 端口；端口经 `sanitizePort()` 限 1–65535；**不联网、不下载、不内置二进制、不自动登录、不启动外部 Activity**；是否执行完全由用户点「▶ 注入终端」决定 |
+| **上游信息卡** | 只展示文本 + `copy()` 到剪贴板，**无 `Intent.ACTION_VIEW`、无浏览器跳转** |
+| 手势层 | `decor.setOnTouchListener` 永远 `return false`，不消费事件；只读 `MotionEvent` 坐标，不记录、不上传 |
+| 进度卡 | 只读 `getVisibleTerminalText()`，抽屉打开期间每 1.2s 刷新，关闭即停；不执行命令、不联网 |
+| 权限 | 极光层仍 **0 项新增**；Manifest 27 项全部上游既有 |
+
+结论不变：**未在极光新增层发现恶意代码**。上游 27 权限 / 155 域名 /
+公开 `phone.jks` 私钥仍是上游既有事实，不替上游背书。

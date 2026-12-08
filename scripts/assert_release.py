@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""v1.1.0 交付前静态断言（CI 编译前调用，不依赖 Android SDK）。
+"""v1.2.0 交付前静态断言（CI 编译前调用，不依赖 Android SDK）。
 
 本版新增的硬校验：
   ① colorsProps 崩溃回归：4 套配色每段必须 19 个合法 hex，idx 全 clamp；
@@ -8,8 +8,8 @@
   ③ 极光层恶意模式零命中（网络/外发/动态加载/危险权限/硬编码凭据）；
   ④ 状态条插入终端布局而不是浮层覆盖；
   ⑤ 上游 Java 零删除的数学证明（移除纯追加 3 行后 hash == 基线）；
-  ⑥ v1.1.0 新增第 9 栏「宏」/ 面板 UI 全面优化 / 本地包搜索 /
-     脚本文件管理 / 屏幕日志 / 环境速查。
+  ⑥ v1.2.0 新增底部手势抽屉 / 安装进度图形卡 / 命令拼装器 /
+     输出速览 / 图118 九宫格 / 图119 BoomWindow 提示优化。
 """
 from __future__ import annotations
 
@@ -218,16 +218,17 @@ def main():
     chk("inject 输入防御",
         "clean.length() > 2048" in bridge and 'clean.length() == 0' in bridge)
     chk("inject 自动记历史", "AuroraModules.addHistory(a, clean)" in bridge)
-    chk("抽屉卡片 8 入口",
-        '"设置", "表单", "宏"' in bridge
-        and "final int[] map = {0, 1, 2, 3, 5, 6, 7, 8};" in bridge)
+    chk("抽屉卡片 9 入口 3×3",
+        '"历史", "设置", "表单", "宏"' in bridge
+        and "final int[] map = {0, 1, 2, 3, 4, 5, 6, 7, 8};" in bridge
+        and "3-3-2 → 3×3" in bridge)
     chk("快捷符号 14 项",
         '"Tab", "⌃C", "⌃D", "⌃Z"' in bridge and '"$PREFIX"' in bridge)
     chk("长按全文至少 4 处", bridge.count("hintLong(a, chip,") >= 4)
     chk("备份不读剪贴板", "getPrimaryClip" not in mods and "getPrimaryClip" not in bridge)
     chk("环境信息纯本地", "/proc/meminfo" in mods
         and 'Runtime.getRuntime().exec' not in mods)
-    chk("安全报告含 v1.1.0 复核", "v1.1.0 复核" in sa)
+    chk("安全报告含 v1.2.0 复核", "v1.2.0 复核" in sa)
     chk("Home 卡片改九栏", "九栏控制台" in home)
 
     # ---------- ③c v1.0.9 图形化命令 / 插件扩充 / 图117 修复 ----------
@@ -308,6 +309,70 @@ def main():
         "getVisibleTerminalText()" in bridge)
     chk("安全报告含宏执行约束", "宏执行约束" in sa)
 
+    # ---------- ③e v1.2.0 底部手势抽屉 / 输出图形化 / 截图修复 ----------
+    for k in ("KEY_GESTURE", "KEY_GESTURE_SENS", "TAG_DRAWER", "TAG_DRAWER_MASK",
+              "installGestures(", "addBottomDrawer(", "openDrawer(", "closeDrawer(",
+              "backToTerminal(", "startProgressLoop(", "refreshProgress(",
+              "visibleText(", "launchUpstream(", "gestureThreshold(",
+              "aurora_drawer_progress", "aurora_drawer_bar", "📊 安装进度 · 图形化",
+              "命令拼装器", "输出速览", "仅预览", "getLocationOnScreen(loc)",
+              "int pairs = un.length / 2", "永远返回 false"):
+        chk("Bridge 含 " + k, k in bridge)
+    chk("手势观察器恒返回 false 不消费事件",
+        "return false;\n                }\n            });" in bridge
+        and "GESTURE_INSTALLED.containsKey(decor)" in bridge)
+    chk("attach 挂载抽屉与手势",
+        "addBottomDrawer(a, content);" in bridge and "installGestures(a);" in bridge)
+    chk("底部抽屉 9 宫格",
+        '"显示", "命令", "插件", "脚本", "工具",' in bridge)
+    chk("上游直达 9 个且循环用双指针",
+        "zerocore.guide.TermuxGuideActivity" in bridge
+        and "un[(p + k) * 2 + 1]" in bridge)
+    chk("进度卡只读可见文本",
+        "getVisibleTerminalText()" in bridge and "outputStats(visibleText(a))" in bridge)
+    chk("进度刷新 1.2 秒且抽屉关闭即停",
+        "postDelayed(this, 1200)" in bridge and "if (!isDrawerOpen(a)) return;" in bridge)
+    for k in ("outputStats(", "outputBrief(", "Get:", "kB|MB|GB", "lastPkg", "最后一行摘要"):
+        chk("Modules 含 " + k, k in mods)
+    chk("输出解析不执行 shell",
+        "ProcessBuilder" not in mods.split("outputStats(")[1].split("outputBrief(")[0])
+    chk("表单拼装器参数转义",
+        "if (sw[3]) { toast(a, \"仅预览模式：命令未执行\"); return; }" in bridge
+        and "quoteArg(arg)" in bridge)
+    chk("设置栏手势开关/灵敏度",
+        '"☰ 手势已开启' in bridge and '"灵敏 70", "标准 95", "迟钝 130"' in bridge)
+    # BoomWindow：唯一 1 处新增上游 Java 受控改动
+    bw = read("app/src/main/java/com/termux/zerocore/view/BoomWindow.java")
+    chk("BoomWindow 2 处提示改窄条", bw.count("applyEmptyHint(title);") == 2)
+    chk("BoomWindow 点一下收起",
+        "mPopupWindow.dismiss()" in bw and "setOnClickListener" in bw)
+    chk("BoomWindow 上游功能未删",
+        "showSSHView(" in bw and "showSSHList(" in bw and "recyclerView.setVisibility(View.VISIBLE)" in bw)
+    chk("安全报告含手势恒 false", "恒返回 false" in sa)
+
+    # ---------- ③e v1.2.0 命令行图形化 / 内网穿透 / 上游信息 ----------
+    grad = read("app/build.gradle")
+    for k in ("addGraphicalCommandSections(", "pipelineCommand(", "tunnelCommand(",
+              "命令行图形化", "内网穿透 · 图形化", "上游与许可",
+              "实时预览（看到什么就执行什么）", "选基础命令", "grep 关键字",
+              "只生成命令文本", "非盈利软件", "复制上游仓库", "复制签名目录",
+              "v1.2.0"):
+        chk("Bridge 含 " + k, k in bridge)
+    chk("gradle versionCode 128", "versionCode 128" in grad)
+    chk("gradle versionName 1.2.0", 'versionName "1.2.0"' in grad)
+    chk("管道 7 种", '"sort", "wc -l", "awk 首列"' in bridge)
+    chk("基础命令 8 条 4×2", '"ps aux", "df -h", "ls -la", "pkg list-installed"' in bridge
+        and "row * 4 + k" in bridge)
+    chk("grep 关键字转义走 quoteArg",
+        '" | grep ").append(quoteArg' in bridge)
+    chk("预览即所执行", "preview.setText(pipelineCommand(" in bridge
+        and "inject(a, cmd)" in bridge)
+    chk("端口校验复用 sanitizePort", "sanitizePort(rawPort)" in bridge)
+    chk("内网穿透不联网", "不下载客户端" in bridge and "startActivity" not in bridge[bridge.index("private static String tunnelCommand"):bridge.index("private static String tunnelCommand")+900])
+    chk("上游卡片不自动开浏览器", "不自动打开浏览器" in bridge)
+    chk("菜单卡片版本 chip", 'AuroraUi.chip(a, "v1.2.0", true)' in bridge)
+    chk("菜单卡片上次栏高亮", "pos == lastTab" in bridge)
+
     # ---------- ④ 终端图形层落点 ----------
     for k in ("activity_termux_content", "addView(hud, 0", "isFinishing()",
               "isDestroyed()", "aurora_tab_row_holder", "KEY_FONT", "KEY_TAB",
@@ -327,7 +392,7 @@ def main():
     chk("Home 5 页各赋值一次",
         sorted(int(x) for x in re.findall(r"LinearLayout p = pages\[(\d)\]", home))
         == [0, 1, 2, 3, 4])
-    chk("Home 有 v1.1.0 记录", "v1.1.0 更新记录" in home)
+    chk("Home 有 v1.2.0 记录", "v1.2.0 更新记录" in home)
     chk("源码如实说明 mirror 限制",
         "单写 sources.list" in home and "termux-change-repo" in home)
 
@@ -349,12 +414,12 @@ def main():
 
     # ---------- ⑥ 版本 / 单入口 / 名称 ----------
     g = read("app/build.gradle")
-    chk("versionCode 126", re.search(r"\n\s*versionCode 126\s*\n", g) is not None)
-    chk('versionName "1.1.0"', 'versionName "1.1.0"' in g)
+    chk("versionCode 128", re.search(r"\n\s*versionCode 128\s*\n", g) is not None)
+    chk('versionName "1.2.0"', 'versionName "1.2.0"' in g)
     chk("旧版本串不在 versionName",
         all(('versionName "%s"' % v) not in g
             for v in ("0.118.3.64", "1.0.3", "1.0.4", "1.0.5", "1.0.6",
-                      "1.0.7", "1.0.8", "1.0.9")))
+                      "1.0.7", "1.0.8", "1.0.9", "1.1.0")))
     mani = read("app/src/main/AndroidManifest.xml")
     cm = re.sub(r"<!--.*?-->", "", mani, flags=re.S)
     acts = re.findall(r"<activity\s[^>]*>.*?</activity>", cm, re.S)
@@ -372,8 +437,8 @@ def main():
     for rel, val in name_targets.items():
         chk("app_name " + rel.split("/")[-2],
             '<string name="app_name">%s</string>' % val in read(rel))
-    chk("Tools 1.1.0", 'AURORA_VERSION = "1.1.0"' in tools)
-    chk("Modules 1.1.0", 'AURORA_VERSION = "1.1.0"' in mods)
+    chk("Tools 1.2.0", 'AURORA_VERSION = "1.2.0"' in tools)
+    chk("Modules 1.2.0", 'AURORA_VERSION = "1.2.0"' in mods)
     for p in ("app/src/main/AndroidManifest.xml",
               "app/src/main/res/layout/activity_termux.xml",
               "app/src/main/res/layout/layout_menu_all.xml",
@@ -386,7 +451,8 @@ def main():
     # ---------- ⑦ 白名单 / 文档 / CI ----------
     rows = [l for l in read("scripts/allowed_upstream_patches.txt").splitlines()
             if l and not l.startswith("#")]
-    chk("允许清单 11 个文件", len(rows) == 11, "count=%d" % len(rows))
+    chk("允许清单 12 个文件", len(rows) == 12, "count=%d" % len(rows))
+    chk("BoomWindow 在白名单", any("BoomWindow.java" in r for r in rows))
     for rel in ("app/src/main/java/com/termux/app/TermuxService.java",
                 "app/src/main/java/com/termux/app/TermuxApplication.java",
                 "app/src/main/res/xml/shortcuts.xml"):
@@ -395,10 +461,10 @@ def main():
     chk("3 个 shortcut 全保留",
         all(k in sh for k in ("new_session", "repair_mode", "settings")))
     for f in ("AURORA_README.md", "AURORA_CHANGES.md", "AURORA_NOTICE.md"):
-        chk("文档含 v1.1.0 " + f, "v1.1.0" in read(f))
+        chk("文档含 v1.2.0 " + f, "v1.2.0" in read(f))
     for f in (".github/workflows/aurora-build.yml", ".github/workflows/deliver-apk.yml"):
         c = read(f)
-        chk("CI 版本 v1.1.0 " + f, "v1.1.0" in c and "v1.0.9" not in c)
+        chk("CI 版本 v1.2.0 " + f, "v1.2.0" in c and "v1.1.0" not in c)
 
     print("静态断言 PASS = %d  FAIL = %d" % (len(ok), len(bad)))
     for b in bad:

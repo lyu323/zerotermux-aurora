@@ -618,7 +618,7 @@ public class AuroraHomeActivity extends Activity {
                         + "设置 / 表单 / 宏）全部搬进「完整终端」：\n"
                         + "· 顶部状态条 + 右下角 ⚙ 悬浮球打开半屏控制台\n"
                         + "· 命令点一下直接注入当前会话执行，不是复制\n"
-                        + "· 图114 那个上游抽屉里也多了一张「极光终端图形面板」卡片（6 个直达入口）",
+                        + "· 图114 那个上游抽屉里也多了一张「极光终端图形面板」卡片（9 个直达入口）",
                 12, AuroraUi.SUB, false));
         termCard.addView(AuroraUi.space(this, 10));
         TextView goTerm = AuroraUi.button(this, "▶ 进入完整终端（图形面板在里面）", true);
@@ -1645,7 +1645,7 @@ public class AuroraHomeActivity extends Activity {
         c2.addView(AuroraUi.text(this,
                 "解除「不改上游」限制后，所有改动都落在 scripts/allowed_upstream_patches.txt "
                         + "白名单里，且只动元数据与视觉，任何类、方法、资源引用、功能入口都没删：\n\n"
-                        + "① build.gradle：versionCode 126 / versionName 1.1.0\n"
+                        + "① build.gradle：versionCode 128 / versionName 1.2.0\n"
                         + "② 5 个 values*/strings.xml：app_name + 终端图形面板提示文案\n"
                         + "③ AndroidManifest：application 的 icon / roundIcon\n"
                         + "④ activity_termux.xml：仅 double_tishi 提示 View 的位置与视觉\n"
@@ -1658,19 +1658,26 @@ public class AuroraHomeActivity extends Activity {
         p.addView(c2, AuroraUi.lp(this, 14));
 
         LinearLayout c4 = AuroraUi.card(this);
-        c4.addView(AuroraUi.sectionRow(this, "v1.1.0 更新记录", "本版"));
+        c4.addView(AuroraUi.sectionRow(this, "v1.2.0 更新记录", "本版"));
         c4.addView(AuroraUi.text(this,
-                "· 新增第 9 栏「宏」：多条命令用 ;; 串成一组，一键连跑；"
-                        + "4 组内置 + 自定义新建/删除/恢复，连跑前列出全部步骤确认\n"
-                        + "· 面板 UI 重做：分区标题卡片化、Tab 薄荷指示条、底部常驻操作条"
-                        + "（⌃C / 清屏 / 复制屏 / 存屏 / 收起）、标题显示版本与当前栏\n"
-                        + "· 显示栏加实时字号预览框，拖滑块立刻看到折行效果\n"
-                        + "· 新增「已装脚本文件」列表：点运行、长按看内容/复制/删除\n"
-                        + "· 新增「本地包搜索」：apt-cache 索引，不联网，结果直接显示\n"
-                        + "· 新增「💾 存屏」：当前屏幕文本存到私有 ~/aurora-logs/ 并复制\n"
-                        + "· 设置栏加环境变量速查卡与 printenv 排序查看\n"
-                        + "· 历史空状态改居中卡片，窄屏更易读\n"
-                        + "· 上游 TermuxActivity 仍仅纯追加 1 行，移除后 hash = 上游基线",
+                "· 新增「命令行图形化」：8 个基础命令 + 7 种管道全点选，"
+                        + "实时预览、单引号转义，▶执行 / 📋复制 / ↺重置，不用手打命令行\n"
+                        + "· 新增「内网穿透 · 图形化」：填端口选 frpc / cpolar / ChmlFrp / SSH 反向，"
+                        + "只生成命令文本，不联网不下载客户端\n"
+                        + "· 新增「上游与许可」卡：ZeroTermux 非盈利声明、仓库与签名目录一键复制\n"
+                        + "· 图118 菜单卡片加版本 chip、渐变条、上次打开栏高亮\n"
+                        + "· 新增底部图形抽屉：屏幕底部上滑 / 左滑打开，右滑 / 下滑回终端；"
+                        + "手势只观察不消费事件，终端选字滚动上游双击全不受影响\n"
+                        + "· 抽屉内含 9 宫格极光入口、9 个上游原版功能直达、快捷操作，"
+                        + "以及「📊 安装进度」图形卡（把 pkg 的 50% 刷屏解析成进度条 + 错误/警告统计）\n"
+                        + "· 图118 抽屉卡片 3-3-2 → 3×3 九宫格，字更大、间距匀\n"
+                        + "· 图119 那块盖住输出的「没有找到命令」：改成窄条 + 点一下收起浮层，"
+                        + "上游提示功能保留，仅 1 处受控改动\n"
+                        + "· 表单栏加「⑦ 命令拼装器」（开关拼 pkg 参数）与「⑧ 输出速览」"
+                        + "（错误/警告分类 + 复制全文/最后一行）\n"
+                        + "· 设置栏加手势总开关与三档灵敏度\n"
+                        + "· 上游 2054 个文件逐字未改，12 处受控改动全在白名单；"
+                        + "TermuxActivity 仍仅纯追加 1 行",
                 12, AuroraUi.SUB, false));
         p.addView(c4, AuroraUi.lp(this, 14));
 

@@ -23,7 +23,7 @@ import java.util.Map;
 public final class AuroraModules {
 
     public static final String UPSTREAM_VERSION = "0.118.3.64";
-    static final String AURORA_VERSION = "1.1.0";
+    static final String AURORA_VERSION = "1.2.0";
 
     private AuroraModules() {}
 
@@ -630,6 +630,91 @@ public final class AuroraModules {
                 + "~/..        上一级；/ 是 Android 根，不是 Termux 根\n"
                 + "pkg         Termux 的 apt 封装，装软件用它\n"
                 + "proot-distro  在手机里跑完整 Linux 发行版\n";
+    }
+
+    // ---------------- ④d v1.2.0：把终端输出解析成图形化数据 ----------------
+    /**
+     * 纯字符串解析（不执行 shell、不联网），供底部抽屉的进度卡与输出速览使用。
+     * 返回 {百分比, 包名, 大小, 错误数, 警告数, 完成数, 最后一行摘要}。
+     */
+    public static String[] outputStats(String text) {
+        String[] r = {"", "", "", "0", "0", "0", ""};
+        if (text == null || text.length() == 0) return r;
+        String t = text.length() > 60000 ? text.substring(text.length() - 60000) : text;
+        String[] ls = t.split("\n");
+        int start = Math.max(0, ls.length - 90);
+        StringBuilder tail = new StringBuilder();
+        for (int i = start; i < ls.length; i++) tail.append(ls[i]).append('\n');
+        String s = tail.toString();
+
+        int pct = -1;
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("(\\d{1,3})%\\s*\\[").matcher(s);
+        while (m.find()) {
+            try { pct = Integer.parseInt(m.group(1)); } catch (Throwable ignored) {}
+        }
+        if (pct < 0) {
+            java.util.regex.Matcher m0 = java.util.regex.Pattern
+                    .compile("(?m)^\\s*(\\d{1,3})%\\s").matcher(s);
+            while (m0.find()) {
+                try { pct = Integer.parseInt(m0.group(1)); } catch (Throwable ignored) {}
+            }
+        }
+        String lastPkg = "";
+        java.util.regex.Matcher mp = java.util.regex.Pattern
+                .compile("(\\d{1,3})%\\s*\\[([A-Za-z0-9_.+-]+)").matcher(s);
+        while (mp.find()) lastPkg = mp.group(2);
+        if (lastPkg.length() == 0) {
+            java.util.regex.Matcher mg = java.util.regex.Pattern
+                    .compile("Get:\\d+\\s+\\S+\\s+\\S+\\s+\\S+\\s+([A-Za-z0-9_.+-]+)")
+                    .matcher(s);
+            while (mg.find()) lastPkg = mg.group(1);
+        }
+        String lastSize = "";
+        java.util.regex.Matcher ms = java.util.regex.Pattern
+                .compile("([\\d.]+)\\s*(kB|MB|GB)").matcher(s);
+        while (ms.find()) lastSize = ms.group(1) + " " + ms.group(2);
+
+        int err = 0, warn = 0, ok = 0;
+        for (String line : ls) {
+            String low = line.toLowerCase(java.util.Locale.US);
+            if (low.contains("error") || low.contains(" e:") || low.contains("failed")
+                    || low.contains("not found") || line.contains("错误")) err++;
+            else if (low.contains("warning") || low.contains(" w:")
+                    || low.contains("no mirror") || line.contains("警告")) warn++;
+            if (low.contains("done") || low.endsWith(" ok")
+                    || low.contains("setting up") || line.contains("已安装")) ok++;
+        }
+        r[0] = pct >= 0 ? String.valueOf(pct) : "";
+        r[1] = lastPkg;
+        r[2] = lastSize;
+        r[3] = String.valueOf(err);
+        r[4] = String.valueOf(warn);
+        r[5] = String.valueOf(ok);
+        String last = "";
+        for (int i = ls.length - 1; i >= 0; i--) {
+            if (ls[i].trim().length() > 0) { last = ls[i].trim(); break; }
+        }
+        r[6] = last.length() > 70 ? last.substring(0, 70) + "…" : last;
+        return r;
+    }
+
+    /** 输出速览：最后 N 行，错误/警告行前加标记，纯文本不执行命令。 */
+    public static String outputBrief(String text, int maxLines) {
+        if (text == null || text.length() == 0) return "（当前屏幕无文本）";
+        String[] ls = text.split("\n");
+        int start = Math.max(0, ls.length - maxLines);
+        StringBuilder sb = new StringBuilder();
+        for (int i = start; i < ls.length; i++) {
+            String line = ls[i];
+            String low = line.toLowerCase(java.util.Locale.US);
+            String mark = "  ";
+            if (low.contains("error") || low.contains(" e:") || low.contains("failed")) mark = "❌";
+            else if (low.contains("warning") || low.contains(" w:")) mark = "⚠ ";
+            sb.append(mark).append(line.length() > 96 ? line.substring(0, 96) + "…" : line)
+                    .append('\n');
+        }
+        return sb.toString();
     }
 
     // ---------------- ⑤ v1.0.8 新增：历史 / 备份 / 环境信息 ----------------

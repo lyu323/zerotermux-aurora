@@ -130,8 +130,8 @@ android {
         // ZeroTermux modify {@
         // versionCode 118
         // versionName "0.118.0"
-        versionCode 126
-        versionName "1.1.0"
+        versionCode 128
+        versionName "1.2.0"
         // @}
         if (appVersionName) versionName = appVersionName
         validateVersionName(versionName)
@@ -311,8 +311,8 @@ dependencies {
     implementation 'androidx.constraintlayout:constraintlayout:2.0.1'
     implementation files('libs/commons-logging-1.2.jar')
     implementation files('libs/commons-net-3.8.0.jar')
-    implementation files('libs/ftplet-api-1.1.1.jar')
-    implementation files('libs/ftpserver-core-1.1.1-edited.jar')
+    implementation files('libs/ftplet-api-1.2.0.jar')
+    implementation files('libs/ftpserver-core-1.2.0-edited.jar')
     implementation files('libs/jlan-5.jar')
     implementation files('libs/log4j-1.2.17.jar')
     implementation files('libs/mina-core-2.0.16.jar')

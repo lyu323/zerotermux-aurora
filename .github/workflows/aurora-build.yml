@@ -83,10 +83,10 @@ jobs:
           mkdir -p out
           APK=$(find app/build/outputs/apk -name "*.apk" | head -1)
           echo "源 APK: $APK"
-          cp "$APK" out/ZeroTermux-Aurora-v1.1.0-arm64.apk
+          cp "$APK" out/ZeroTermux-Aurora-v1.2.0-arm64.apk
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort | tail -1)
           if [ -n "$APKSIGNER" ]; then
-            "$APKSIGNER" verify --verbose out/ZeroTermux-Aurora-v1.1.0-arm64.apk
+            "$APKSIGNER" verify --verbose out/ZeroTermux-Aurora-v1.2.0-arm64.apk
           fi
           ls -lh out/
 
@@ -95,39 +95,50 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ZeroTermux-Aurora-APK
-          path: out/ZeroTermux-Aurora-v1.1.0-arm64.apk
+          path: out/ZeroTermux-Aurora-v1.2.0-arm64.apk
 
       - name: 发布 Release
         if: success()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES="基于 hanxinhao000/ZeroTermux 0.118.3.64 的图形增量层 v1.1.0。
-          v1.1.0 重点：面板 UI 全面优化 + 第 9 栏「宏」，全部仍装在「完整终端」内。
-          1) 新增第 9 栏「宏」：多条命令用 ;; 串成一组，4 组内置（Python/Node 起步、
-             Git 提交、服务体检）+ 自定义新建/同名覆盖/删除/恢复内置，最多 24 组；
-             连跑前弹窗列出全部步骤确认，逐条走 inject()（自动记历史、可二次确认）。
-          2) UI 全面优化：分区标题统一套深色玻璃卡片；Tab 加薄荷指示条并随选中动画移动；
-             面板底部新增常驻操作条「⌃C 停止 / 清屏 / 复制屏 / 存屏 / 收起」不随内容滚动；
-             头部标题显示当前栏、副标题显示极光版本 + 上游版本 + 时间；
-             显示栏新增实时字号预览框（拖滑块立刻看到折行效果）；历史空状态改居中卡片。
-          3) 新增「本地包搜索」：子线程调本地 apt-cache 索引（不联网、不下载索引），
-             关键字单引号转义，结果直接显示在插件栏。
-          4) 新增「已生成脚本文件」列表：列出 ~/aurora-scripts/*.sh，
-             点运行、长按看内容 / 复制 / 删除；文件名做路径校验防越界。
-          5) 新增「💾 存屏」：把 TerminalView 可见文本存到私有 ~/aurora-logs/ 并复制；
-             设置栏新增环境变量速查卡与 printenv 排序查看。
-          6) 安全审计复核：极光层仍 0 网络请求 / 0 数据外发 / 0 动态加载 / 0 新权限 /
-             0 硬编码凭据；新增文件全部落 App 私有目录，详见 SECURITY_AUDIT.md。
-          上游 TermuxActivity.onCreate 仅纯追加 1 行调用，移除后 SHA-256 等于上游基线；
-          2055 个上游文件逐字未改，11 处受控改动全部在白名单内，功能入口零删除。
-          图形化：右下悬浮球 + 半屏 9 栏控制台 + 上游左抽屉 8 入口卡片 + 底部常驻操作条。
-          包名 com.termux、签名沿用上游 phone.jks：与上游 ZeroTermux 可直接覆盖升级；
-          与官方 Termux 同包名不同证书，装前需卸载官方版。单一桌面 LAUNCHER；
-          证书与上一版一致可直接覆盖；arm64 单包，未做真机验证。"
-          if gh release view v1.1.0 >/dev/null 2>&1; then
-            gh release upload v1.1.0 out/ZeroTermux-Aurora-v1.1.0-arm64.apk --clobber
+          NOTES="基于 hanxinhao000/ZeroTermux 0.118.3.64 的图形增量层 v1.2.0。
+          v1.2.0 重点：底部手势图形抽屉 + 命令行点选拼装 + 内网穿透表单，
+          全部仍装在「完整终端」内，不另开界面。
+          0) v1.2.0 本轮新增：抽屉里加「◈ 命令行图形化」——8 个基础命令 4×2 点选、
+             7 种管道（grep/head/tail/sort/wc/awk）横滑点选、关键字单引号转义，
+             实时预览框看到什么就执行什么，▶执行 / 📋复制 / ↺重置 全按钮化，不用手打命令行；
+             加「◈ 内网穿透 · 图形化」：填端口选 frpc / cpolar / ChmlFrp / SSH 反向，
+             只生成命令文本（不联网、不下载客户端、不内置二进制、不自动登录）；
+             加「◈ 上游与许可」卡：ZeroTermux 非盈利声明 + 仓库/签名目录一键复制（不自动开浏览器）；
+             图118 菜单卡片加版本 chip、薄荷渐变条、上次打开栏高亮，3×3 九宫格更整齐。
+          1) 新增底部图形抽屉：屏幕底部上滑 / 左滑打开（图1 那个菜单的极光重制版），
+             右滑 / 下滑回到完整终端（图2）。手势挂在窗口装饰层观察触摸且永远返回 false，
+             不消费任何事件：终端选字、滚动、长按、上游双击菜单全部不受影响；
+             面板展开且起点落在面板内时自动让位给横滑切 Tab；设置栏可关、可切三档灵敏度。
+          2) 抽屉内容：9 宫格极光控制台入口、9 个上游原版 Activity 直达（类名逐字取自
+             上游 Manifest）、⌃C/清屏/复制屏/存屏 快捷操作，以及「📊 安装进度」图形卡：
+             纯读屏解析 pkg/apt 输出里的百分比、包名、大小与错误/警告/完成行数，
+             画成 ProgressBar + 统计卡，抽屉打开期间每 1.2s 刷新，关闭即停。
+             不执行命令、不联网、不上传。
+          3) 修两张截图：图118 上游左抽屉里的极光卡片 3-3-2 → 3×3 九宫格（补齐「工具」）；
+             图119 双击浮层里那块 padding=20dp 的「没有找到命令」大白字，
+             改成 11sp 窄条 + 点一下收起浮层 + 父容器降透明度，不再糊住 pkg 输出。
+             上游「提示无命令」功能保留，这是唯一 1 处新增上游 Java 受控改动。
+          4) 表单栏新增「⑦ 命令拼装器」：4 个动作 + 4 个开关（-y / 不装推荐 /
+             先更新索引 / 仅预览）图形化拼 pkg 命令，预览即所执行；
+             「⑧ 输出速览」把当前屏幕文本按错误/警告分类显示，可复制全文或最后一行。
+          5) 安全审计复核：极光层仍 0 网络请求 / 0 数据外发 / 0 动态加载 / 0 新权限 /
+             0 硬编码凭据；手势只读 MotionEvent，进度卡只读可见文本，详见 SECURITY_AUDIT.md。
+          上游 2054 个文件逐字未改，12 处受控改动全部在白名单内，功能入口零删除；
+          TermuxActivity.onCreate 仅纯追加 1 行调用，移除后 SHA-256 等于上游基线。
+          图形化：右下悬浮球 + 半屏 9 栏控制台 + 上游左抽屉 9 宫格卡片 +
+          底部手势抽屉 + 常驻操作条。包名 com.termux、签名沿用上游 phone.jks：
+          与上游 ZeroTermux 可直接覆盖升级；与官方 Termux 同包名不同证书，装前需卸载官方版。
+          单一桌面 LAUNCHER；证书与上一版一致可直接覆盖；arm64 单包，未做真机验证。"
+          if gh release view v1.2.0 >/dev/null 2>&1; then
+            gh release upload v1.2.0 out/ZeroTermux-Aurora-v1.2.0-arm64.apk --clobber
           else
-            gh release create v1.1.0 out/ZeroTermux-Aurora-v1.1.0-arm64.apk \
-              --title "极光 ZeroTermux v1.1.0 (arm64)" --notes "$NOTES" --target main
+            gh release create v1.2.0 out/ZeroTermux-Aurora-v1.2.0-arm64.apk \
+              --title "极光 ZeroTermux v1.2.0 (arm64)" --notes "$NOTES" --target main
           fi

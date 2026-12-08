@@ -224,6 +224,30 @@ public class BoomWindow {
         showSSHList(closeLiftListener);
     }
 
+    /**
+     * 极光 v1.1.1 受控改动（唯一一处上游 Java 改动）：
+     * 没有自定义命令时，上游原本显示一块 padding=20dp 的「没有找到命令」大白字，
+     * 双击浮层又常驻不关，会糊住 pkg 输出（图119）。
+     * 这里只把提示改成窄条 + 点一下收起浮层；「提示无命令」功能与全部上游逻辑保留。
+     */
+    private void applyEmptyHint(TextView t) {
+        t.setText("暂无自定义命令 · 点此收起，或在「极光 → 宏」新建");
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        t.setMaxLines(1);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        t.setPadding(18, 8, 18, 8);
+        try {
+            View parent = (View) t.getParent();
+            if (parent != null) parent.setAlpha(0.62f);
+        } catch (Throwable ignored) {}
+        t.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try { if (mPopupWindow != null) mPopupWindow.dismiss(); }
+                catch (Throwable ignored) {}
+            }
+        });
+    }
+
     private void showBoomView (BoomMinLAdapter.CloseLiftListener closeLiftListener) {
         if (layout_add_ssh != null) layout_add_ssh.setVisibility(View.GONE);
         String zidong1226 = SaveData.getData("zidong1226");
@@ -231,14 +255,14 @@ public class BoomWindow {
             String commi22 = SaveData.getData("commi22");
             if (commi22 == null || commi22.isEmpty() || commi22.equals("def")) {
                 title.setVisibility(View.VISIBLE);
-                title.setText(UUtils.getString(R.string.没有找到命令));
+                applyEmptyHint(title);
                 recyclerView.setVisibility(View.GONE);
             }else{
                 try {
                     MinLBean minLBean = new Gson().fromJson(commi22, MinLBean.class);
                     if(minLBean.data.list.size() == 0){
                         title.setVisibility(View.VISIBLE);
-                        title.setText(UUtils.getString(R.string.没有找到命令));
+                        applyEmptyHint(title);
                         recyclerView.setVisibility(View.GONE);
                     }else {
                         topSorting(minLBean.data.list);

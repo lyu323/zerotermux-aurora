@@ -214,3 +214,34 @@ TermuxGuideActivity / shortcuts.xml 三个快捷方式 / 工具箱 / 文件浏�
 | CI | tag、资产名、Release NOTES 同步 v1.1.0 |
 
 上游 **2055 个文件逐字未改**，11 个受控改动全在白名单，功能入口零删除。
+
+## v1.1.1 增量
+
+| 范围 | 变化 |
+| --- | --- |
+| `AuroraModules.java` | 新增 `outputStats()`（百分比/包名/大小/错误/警告/完成/末行解析，纯字符串）、`outputBrief()`（分类速览）；版本 1.1.1 |
+| `term/AuroraTerminalBridge.java` | 新增 `KEY_GESTURE/KEY_GESTURE_SENS/TAG_DRAWER/TAG_DRAWER_MASK` 与两个 WeakHashMap；`attach` 追加 `addBottomDrawer()` + `installGestures()`；新增 `visibleText/gestureThreshold/installGestures/isDrawerOpen/openDrawer/closeDrawer/backToTerminal/startProgressLoop/refreshProgress/launchUpstream/addBottomDrawer`；菜单卡片 8→9 入口 3×3；表单栏加命令拼装器与输出速览；设置栏加手势开关与三档灵敏度 |
+| `zerocore/view/BoomWindow.java` | **唯一 1 处新增上游受控改动**：2 处 `title.setText(没有找到命令)` → `applyEmptyHint(title)`，新增 `applyEmptyHint()`（窄条 + 点击收起 + 降透明度）。上游提示功能与全部逻辑保留 |
+| `AuroraHomeActivity.java` | 关于页 v1.1.1 记录 |
+| `AuroraTools.java` | 版本 1.1.1 |
+| `app/build.gradle` | `versionCode 127` / `versionName "1.1.1"` |
+| `SECURITY_AUDIT.md` | 追加 v1.1.1 复核 |
+| `assert_release.py` | 手势 / 抽屉 / 进度 / 拼装器 / 输出速览 / BoomWindow 受控改动 等断言 |
+| CI | tag、资产名、Release NOTES 同步 v1.1.1 |
+
+上游 **2054 个文件逐字未改**，12 个受控改动全在白名单，功能入口零删除。
+`TermuxActivity` 仍仅纯追加 1 行，移除后 SHA-256 等于上游基线。
+
+## v1.2.0 增量（在 v1.1.1 基础上）
+
+| 范围 | 变化 |
+| --- | --- |
+| `term/AuroraTerminalBridge.java` | 新增 `addGraphicalCommandSections()`：抽屉内命令行点选拼装（8 基础命令 × 7 管道 + 实时预览 + 执行/复制/重置）、内网穿透图形化（4 工具 + 端口校验 + 命令预览）、上游与许可卡（仓库/签名目录复制）；新增 `pipelineCommand()`、`tunnelCommand()`；抽屉头部补版本说明；`addMenuCard()` 加版本 chip、渐变条、上次栏高亮；文档头补 v1.2.0 |
+| `AuroraHomeActivity.java` | 关于页 v1.2.0 记录 |
+| `AuroraTools.java` / `AuroraModules.java` | 版本 1.2.0 |
+| `app/build.gradle` | `versionCode 128` / `versionName "1.2.0"` |
+| `scripts/assert_release.py` | 277 项静态断言（含 v1.2.0 图形化检查） |
+| `SECURITY_AUDIT.md` | 追加 v1.2.0 复核 |
+| CI | tag、资产名、Release NOTES 同步 v1.2.0 |
+
+上游 **2054 个文件逐字未改**，12 处受控改动全在白名单，功能入口零删除。
