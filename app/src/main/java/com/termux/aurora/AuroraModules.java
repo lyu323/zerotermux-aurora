@@ -23,7 +23,7 @@ import java.util.Map;
 public final class AuroraModules {
 
     public static final String UPSTREAM_VERSION = "0.118.3.64";
-    static final String AURORA_VERSION = "1.0.3";
+    static final String AURORA_VERSION = "1.0.4";
 
     private AuroraModules() {}
 
@@ -207,23 +207,42 @@ public final class AuroraModules {
                 + "deb " + url + " stable main\n";
     }
 
-    // ---------------- ④ 插件速装 ----------------
+    // ---------------- ④ 插件速装（v1.0.4：16 → 32，按分组） ----------------
+    public static final String[] PLUGIN_GROUPS = {
+            "基础与仓库", "语言运行时", "服务与网络", "图形与桌面", "效率工具",
+    };
     public static final String[] PLUGIN_NAMES = {
-            "Termux:API 桥接", "X11 图形仓库", "Root 仓库", "SSH 服务端",
-            "Nginx", "Python", "Node.js", "Git",
-            "Clang / C/C++", "Rust", "Vim", "Tmux",
-            "Htop", "MariaDB", "FFmpeg", "proot-distro 容器",
+            // 基础与仓库
+            "Termux:API 桥接", "X11 图形仓库", "Root 仓库", "换源工具", "基础工具集",
+            "apt 索引更新", "SSH 服务端", "Git",
+            // 语言运行时
+            "Python", "Node.js", "Go", "Rust", "Clang / C/C++", "OpenJDK 17", "PHP", "Ruby",
+            // 服务与网络
+            "Nginx", "MariaDB", "PostgreSQL", "Redis", "FFmpeg", "curl / wget", "OpenSSH 客户端", "frp 客户端",
+            // 图形与桌面
+            "proot-distro 容器", "X11 基础库", "TigerVNC", "Fluxbox 窗口管理器",
+            // 效率工具
+            "Vim", "Tmux", "Htop", "ripgrep / fd",
     };
     public static final String[] PLUGIN_CMDS = {
-            "pkg install termux-api", "pkg install x11-repo", "pkg install root-repo", "pkg install openssh",
-            "pkg install nginx", "pkg install python", "pkg install nodejs", "pkg install git",
-            "pkg install clang", "pkg install rust", "pkg install vim", "pkg install tmux",
-            "pkg install htop", "pkg install mariadb", "pkg install ffmpeg", "pkg install proot-distro",
+            "pkg install termux-api", "pkg install x11-repo", "pkg install root-repo",
+            "pkg install termux-tools", "pkg install coreutils findutils grep sed gawk",
+            "pkg update -y && pkg upgrade -y", "pkg install openssh", "pkg install git",
+            "pkg install python", "pkg install nodejs", "pkg install golang", "pkg install rust",
+            "pkg install clang", "pkg install openjdk-17", "pkg install php", "pkg install ruby",
+            "pkg install nginx", "pkg install mariadb", "pkg install postgresql", "pkg install redis",
+            "pkg install ffmpeg", "pkg install curl wget", "pkg install openssh", "pkg install frp",
+            "pkg install proot-distro", "pkg install x11-repo && pkg install libx11",
+            "pkg install tigervnc", "pkg install fluxbox",
+            "pkg install vim", "pkg install tmux", "pkg install htop", "pkg install ripgrep fd",
     };
+    /** 每组起始下标，用于 UI 分组渲染。 */
+    public static final int[] PLUGIN_GROUP_START = {0, 8, 16, 24, 28};
 
-    // ---------------- ⑤ 脚本库 ----------------
+    // ---------------- ⑤ 脚本库（v1.0.4：6 → 10） ----------------
     public static final String[] SCRIPT_NAMES = {
-            "换源后更新", "完整环境体检", "SSH 自启", "安装常用工具", "清理缓存", "查看网络",
+            "换源后更新", "完整环境体检", "SSH 自启", "安装常用工具", "清理缓存",
+            "查看网络", "Python 环境", "Node 环境", "启动 Nginx", "备份已装包",
     };
     public static final String[] SCRIPT_BODIES = {
             "#!/data/data/com.termux/files/usr/bin/sh\n"
@@ -253,6 +272,22 @@ public final class AuroraModules {
                     + "echo '== 地址 =='; ip addr 2>/dev/null || ifconfig\n"
                     + "echo '== 路由 =='; ip route 2>/dev/null || route\n"
                     + "echo '== 连通 =='; ping -c 3 223.5.5.5\n",
+            "#!/data/data/com.termux/files/usr/bin/sh\n"
+                    + "pkg install -y python\n"
+                    + "python -m ensurepip --upgrade 2>/dev/null || true\n"
+                    + "pip install --upgrade pip\n"
+                    + "python --version\n",
+            "#!/data/data/com.termux/files/usr/bin/sh\n"
+                    + "pkg install -y nodejs\n"
+                    + "node --version && npm --version\n",
+            "#!/data/data/com.termux/files/usr/bin/sh\n"
+                    + "pkg install -y nginx\n"
+                    + "nginx\n"
+                    + "echo 'nginx 已启动 :8080'\n",
+            "#!/data/data/com.termux/files/usr/bin/sh\n"
+                    + "pkg list-installed > ~/packages-backup.txt\n"
+                    + "echo '已备份到 ~/packages-backup.txt'\n"
+                    + "wc -l ~/packages-backup.txt\n",
     };
 
     public static String saveScript(Context c, int idx) {
@@ -263,6 +298,20 @@ public final class AuroraModules {
         if (!writeText(f, SCRIPT_BODIES[idx])) return null;
         try { f.setExecutable(true, false); } catch (Throwable ignored) {}
         return f.getAbsolutePath();
+    }
+
+    // ---------------- ⑤b 首次自动美化（v1.0.4） ----------------
+    private static final String KEY_AUTO_LOOK = "auto_look_done";
+
+    /** 只在 termux.properties 不存在时写一次推荐外观，绝不覆盖用户自己的配置。 */
+    public static boolean ensureDefaultLook(Context c) {
+        SharedPreferences p = c.getSharedPreferences(PREF, Context.MODE_PRIVATE);
+        if (p.getBoolean(KEY_AUTO_LOOK, false)) return false;
+        File f = propsFile(c);
+        if (f.isFile()) { p.edit().putBoolean(KEY_AUTO_LOOK, true).apply(); return false; }
+        boolean ok = writeText(f, lookProps(0));
+        if (ok) p.edit().putBoolean(KEY_AUTO_LOOK, true).apply();
+        return ok;
     }
 
     // ---------------- ⑥ 自定义命令（持久化） ----------------

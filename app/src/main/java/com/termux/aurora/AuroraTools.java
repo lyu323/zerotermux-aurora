@@ -19,7 +19,7 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class AuroraTools {
 
-    public static final String AURORA_VERSION = "1.0.3";
+    public static final String AURORA_VERSION = "1.0.4";
     public static final String PREFIX = "/data/data/com.termux/files/usr";
 
     private AuroraTools() {}
@@ -170,29 +170,54 @@ public final class AuroraTools {
             "PHP      ·  pkg install php",
     };
 
-    /** v1.0.2 新增：图形 Shell 里能真跑的单条命令速查。 */
+    /** 系统 Shell 速查（v1.0.4：15 → 30，按 5 组）。 */
+    public static final String[] SYS_GROUPS = {
+            "系统", "网络", "存储", "进程", "开发",
+    };
+    public static final int[] SYS_GROUP_START = {0, 6, 12, 18, 24};
     public static final String[] SYS_NAMES = {
-            "内核信息", "设备型号", "Android 版本", "当前用户",
-            "磁盘占用", "内存概要", "网卡地址", "路由表",
-            "运行时间", "系统时间", "CPU 信息", "挂载点",
-            "DNS 配置", "网络连通", "进程快照",
+            // 系统
+            "内核信息", "设备型号", "Android 版本", "当前用户", "运行时间", "系统时间",
+            // 网络
+            "网卡地址", "路由表", "DNS 配置", "网络连通", "监听端口", "流量统计",
+            // 存储
+            "磁盘占用", "内存概要", "挂载点", "私有目录", "环境变量", "SELinux 状态",
+            // 进程
+            "进程快照", "CPU 信息", "电池状态", "温度节点", "服务列表", "系统属性",
+            // 开发
+            "Java 版本", "Shell 版本", "可用编译器", "Python 探测", "Git 探测", "架构与页大小",
     };
     public static final String[] SYS_CMDS = {
             "uname -a",
             "getprop ro.product.model; getprop ro.product.brand",
             "getprop ro.build.version.release; getprop ro.build.version.sdk",
             "id",
-            "df -h",
-            "cat /proc/meminfo | head -8",
+            "cat /proc/uptime; uptime 2>/dev/null || true",
+            "date",
             "ip addr 2>/dev/null || ifconfig",
             "ip route 2>/dev/null || route",
-            "cat /proc/uptime",
-            "date",
-            "cat /proc/cpuinfo | head -12",
-            "cat /proc/mounts | head -12",
             "getprop net.dns1; getprop net.dns2; cat /etc/resolv.conf 2>/dev/null",
             "ping -c 3 223.5.5.5",
+            "ss -ltnp 2>/dev/null || netstat -ltnp 2>/dev/null || true",
+            "cat /proc/net/dev | head -8",
+            "df -h",
+            "cat /proc/meminfo | head -8",
+            "cat /proc/mounts | head -12",
+            "echo HOME=$HOME; echo PREFIX=$PREFIX; echo TMPDIR=$TMPDIR",
+            "env | head -25",
+            "getenforce 2>/dev/null || cat /sys/fs/selinux/enforce 2>/dev/null || true",
             "ps 2>/dev/null | head -20",
+            "cat /proc/cpuinfo | head -12",
+            "dumpsys battery 2>/dev/null | head -18",
+            "cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null || true",
+            "dumpsys activity services 2>/dev/null | head -16",
+            "getprop | head -25",
+            "java -version 2>&1 | head -3 || true",
+            "echo $SHELL; /system/bin/sh --version 2>&1 | head -2 || true",
+            "command -v gcc clang cc python node go rustc 2>/dev/null || true",
+            "command -v python python3; python --version 2>&1 || true",
+            "command -v git; git --version 2>&1 || true",
+            "getprop ro.product.cpu.abilist; getconf PAGESIZE 2>/dev/null || true",
     };
 
     /** v1.0.2 新增：多命令脚本片段，一键填入终端并运行。 */

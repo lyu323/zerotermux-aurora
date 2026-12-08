@@ -547,7 +547,7 @@
     <string name="获取线上">Obter online</string>
     <string name="线上脚本">Script online</string>
     <string name="本地脚本">Script local</string>
-    <string name="请双击命令窗口试试">ZeroTermux\nToque duas vezes na janela de comando para abrir a barra de atalhos\nToque duas vezes na extremidade esquerda (botão de volume +)\nÀ direita (botão de volume -) para abrir a barra de menu/sessões\nToque com dois dedos para abrir a caixa de ferramentas\nO menu à direita abre o navegador de arquivos integrado do dispositivo</string>
+    <string name="请双击命令窗口试试">Dica: toque duplo abre atalhos | volume abre o menu | dois dedos abrem a caixa</string>
     <string name="Zero论坛">Fórum</string>
     <string name="ZeroTermux论坛">Fórum do ZeroTermux</string>
 

@@ -83,10 +83,10 @@ jobs:
           mkdir -p out
           APK=$(find app/build/outputs/apk -name "*.apk" | head -1)
           echo "源 APK: $APK"
-          cp "$APK" out/ZeroTermux-Aurora-v1.0.3-arm64.apk
+          cp "$APK" out/ZeroTermux-Aurora-v1.0.4-arm64.apk
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort | tail -1)
           if [ -n "$APKSIGNER" ]; then
-            "$APKSIGNER" verify --verbose out/ZeroTermux-Aurora-v1.0.3-arm64.apk
+            "$APKSIGNER" verify --verbose out/ZeroTermux-Aurora-v1.0.4-arm64.apk
           fi
           ls -lh out/
 
@@ -95,15 +95,15 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ZeroTermux-Aurora-APK
-          path: out/ZeroTermux-Aurora-v1.0.3-arm64.apk
+          path: out/ZeroTermux-Aurora-v1.0.4-arm64.apk
 
       - name: 发布 Release
         if: success()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES="基于 hanxinhao000/ZeroTermux 0.118.3.64 的图形增量层 v1.0.3。
-          上游 2058 个文件逐字未改，8 处受控改动全部记录在
+          NOTES="基于 hanxinhao000/ZeroTermux 0.118.3.64 的图形增量层 v1.0.4。
+          上游 2056 个文件逐字未改，10 处受控改动全部记录在
           scripts/allowed_upstream_patches.txt（版本名/应用名/图标引用/提示 View 视觉），
           任何上游类、方法、权限与功能入口均未删除，verify_upstream.py 逐项核验。
           桌面、应用信息页、关于页名称/图标/版本统一为「极光终端 1.0.3」。
@@ -114,9 +114,9 @@ jobs:
           包名 com.termux、签名沿用上游 phone.jks：与上游 ZeroTermux 可覆盖升级；
           与官方 Termux 同包名不同证书，装前需卸载官方版。
           本版为 arm64 单包，未做真机验证。"
-          if gh release view v1.0.3 >/dev/null 2>&1; then
-            gh release upload v1.0.3 out/ZeroTermux-Aurora-v1.0.3-arm64.apk --clobber
+          if gh release view v1.0.4 >/dev/null 2>&1; then
+            gh release upload v1.0.4 out/ZeroTermux-Aurora-v1.0.4-arm64.apk --clobber
           else
-            gh release create v1.0.3 out/ZeroTermux-Aurora-v1.0.3-arm64.apk \
-              --title "极光 ZeroTermux v1.0.3 (arm64)" --notes "$NOTES" --target main
+            gh release create v1.0.4 out/ZeroTermux-Aurora-v1.0.4-arm64.apk \
+              --title "极光 ZeroTermux v1.0.4 (arm64)" --notes "$NOTES" --target main
           fi

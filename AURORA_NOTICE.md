@@ -2,7 +2,7 @@
 
 ## 本作品
 
-**极光 ZeroTermux · 图形增量层 v1.0.3**
+**极光 ZeroTermux · 图形增量层 v1.0.4**
 修改日期：2026-12-08
 基于 `hanxinhao000/ZeroTermux`（versionName `0.118.3.64`）的修改版本。
 
@@ -41,10 +41,10 @@ App 内「关于 → 法律声明」按 GPLv3 要求展示了交互式声明。
    - `scripts/verify_upstream.py` / `assert_release.py` / `scripts/upstream_manifest_original.xml` / `scripts/zt_build.py` / `scripts/fix_build_resources.py`
    - `.github/workflows/aurora-build.yml` / `.github/workflows/deliver-apk.yml`
 
-## v1.0.3 说明
+## v1.0.4 说明
 
 本版按需求允许修改上游，但改动仅限版本号、应用名、图标引用与一个提示 View 的视觉属性，
-全部记录在 `scripts/allowed_upstream_patches.txt`；任何上游类、方法、资源引用、
+全部记录在 `scripts/allowed_upstream_patches.txt`（逐项核对原始与允许后 hash）；任何上游类、方法、资源引用、
 权限声明与功能入口均未删除。GPL-3.0-only 授权与上游许可证声明适用范围不变。
 
 ## 声明

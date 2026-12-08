@@ -4,7 +4,7 @@
     android:id="@+id/layout_menu"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/color_2b2b2b"
+    android:background="#FF080F1C"
     android:orientation="vertical">
 
     <ScrollView
@@ -27,7 +27,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="2dp"
-                app:cardBackgroundColor="@color/color_55000000"
+                app:cardBackgroundColor="#FF14243A"
                 app:cardCornerRadius="8dp"
                 app:cardElevation="0dp">
 
@@ -138,7 +138,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="5dp"
                 android:layout_marginEnd="2dp"
-                app:cardBackgroundColor="@color/color_55000000"
+                app:cardBackgroundColor="#FF14243A"
                 app:cardCornerRadius="8dp"
                 app:cardElevation="0dp">
 
@@ -177,7 +177,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="5dp"
                 android:layout_marginEnd="2dp"
-                app:cardBackgroundColor="@color/color_55000000"
+                app:cardBackgroundColor="#FF14243A"
                 app:cardCornerRadius="8dp"
                 app:cardElevation="0dp">
 
@@ -223,7 +223,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="2dp"
-                    app:cardBackgroundColor="@color/color_55000000"
+                    app:cardBackgroundColor="#FF14243A"
                     app:cardCornerRadius="8dp"
                     app:cardElevation="0dp">
 
@@ -312,7 +312,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="5dp"
                     android:layout_marginEnd="2dp"
-                    app:cardBackgroundColor="@color/color_55000000"
+                    app:cardBackgroundColor="#FF14243A"
                     app:cardCornerRadius="8dp"
                     app:cardElevation="0dp">
 
@@ -366,7 +366,7 @@
                     android:layout_marginTop="5dp"
                     android:layout_marginEnd="2dp"
                     android:visibility="gone"
-                    app:cardBackgroundColor="@color/color_55000000"
+                    app:cardBackgroundColor="#FF14243A"
                     app:cardCornerRadius="8dp"
                     app:cardElevation="0dp">
 
@@ -402,7 +402,7 @@
                     android:layout_marginTop="5dp"
                     android:layout_marginEnd="2dp"
                     android:visibility="gone"
-                    app:cardBackgroundColor="@color/color_55000000"
+                    app:cardBackgroundColor="#FF14243A"
                     app:cardCornerRadius="8dp"
                     app:cardElevation="0dp">
 

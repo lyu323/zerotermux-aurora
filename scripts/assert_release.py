@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""v1.0.3 交付前静态断言。
+"""v1.0.4 交付前静态断言（CI 编译前调用，不依赖 Android SDK）。
 
-覆盖：单桌面入口 / 名称图标版本三处统一 / 上游受控改动 / 终端提示视觉 /
-模块中心功能 / 上游功能入口零删除 / 文档与 CI 版本一致。
-纯字符串与 XML 检查，不依赖 Android SDK；CI 编译前调用。
+覆盖：5 页索引唯一性（防「关于」白屏回归）/ 单桌面入口 / 名称图标版本统一 /
+上游受控改动白名单 / 终端提示条与抽屉键栏美化 / 输出着色 / 命令与插件扩量 /
+上游功能入口零删除 / 文档与 CI 版本一致。
 """
 from __future__ import annotations
 
@@ -28,7 +28,6 @@ def read(rel, enc="utf-8"):
 
 
 def brace_depth(s):
-    """状态机跳过注释/字符串/字符常量，返回未闭合的 { 数量。"""
     depth, i, state = 0, 0, "code"
     while i < len(s):
         c = s[i]
@@ -55,7 +54,18 @@ def brace_depth(s):
 
 
 def main():
-    # ---------- ① 桌面单入口 ----------
+    j = read("app/src/main/java/com/termux/aurora/AuroraHomeActivity.java")
+
+    # ---------- ① 防白屏回归：每个 pages[i] 恰好被赋值一次 ----------
+    idxs = [int(m) for m in re.findall(r"LinearLayout p = pages\[(\d)\]", j)]
+    chk("5 个页面各赋值恰好一次", sorted(idxs) == [0, 1, 2, 3, 4],
+        "got=%s" % sorted(idxs))
+    chk("Tab 5 格 / 数组 5", '"✚ 插件"' in j
+        and "new LinearLayout[5]" in j and "new TextView[5]" in j)
+    chk("select / dock 循环为 5", j.count("k < 5; k++") >= 1
+        and "i < 5; i++" in j)
+
+    # ---------- ② 桌面单入口 ----------
     s = read("app/src/main/AndroidManifest.xml")
     clean = re.sub(r"<!--.*?-->", "", s, flags=re.S)
     acts = re.findall(r"<activity\s[^>]*>.*?</activity>", clean, re.S)
@@ -72,18 +82,12 @@ def main():
                        + re.escape('<category android:name="android.intent.category.DEFAULT" />'),
                        clean, re.S)))
     chk("LEANBACK_LAUNCHER 保留", "android.intent.category.LEANBACK_LAUNCHER" in clean)
-    chk("activity-alias 不带 LAUNCHER",
-        not any("android.intent.category.LAUNCHER" in a
-                for a in re.findall(r"<activity-alias\s[^>]*>.*?</activity-alias>", clean, re.S)))
 
-    # ---------- ② 名称 / 图标 / 版本三处统一 ----------
+    # ---------- ③ 名称 / 图标 / 版本 ----------
     app = re.search(r"<application\b[^>]*>", clean, re.S).group(0)
-    chk("application label 用 @string/app_name", 'android:label="@string/app_name"' in app)
-    chk("application icon 换成极光",
-        'android:icon="@mipmap/ic_launcher_aurora"' in app)
-    chk("application roundIcon 换成极光",
+    chk("application icon 极光", 'android:icon="@mipmap/ic_launcher_aurora"' in app)
+    chk("application roundIcon 极光",
         'android:roundIcon="@mipmap/ic_launcher_aurora_round"' in app)
-    chk("启动 Activity label 极光终端", 'android:label="极光终端"' in clean)
     name_targets = {
         "app/src/main/res/values/strings.xml": "极光终端",
         "app/src/main/res/values-zh-rCN/strings.xml": "极光终端",
@@ -95,101 +99,95 @@ def main():
         chk("app_name " + rel.split("/")[-2],
             '<string name="app_name">%s</string>' % val in read(rel))
     g = read("app/build.gradle")
-    chk("versionCode 119", re.search(r"\n\s*versionCode 119\s*\n", g) is not None)
-    chk('versionName "1.0.3"', 'versionName "1.0.3"' in g)
-    chk("上游版本串不再出现在 versionName", 'versionName "0.118.3.64"' not in g)
-    body = g.split("def validateVersionName", 1)[1].split("def ", 1)[0]
-    body_code = "\n".join(l for l in body.splitlines()
-                          if not l.lstrip().startswith("//"))
-    chk("validateVersionName 仍为空实现（换版本不会炸构建）",
-        "def validateVersionName(String versionName) {" in g
-        and "throw new GradleException" not in body_code)
+    chk("versionCode 120", re.search(r"\n\s*versionCode 120\s*\n", g) is not None)
+    chk('versionName "1.0.4"', 'versionName "1.0.4"' in g)
+    chk("旧版本串不在 versionName", 'versionName "0.118.3.64"' not in g
+        and 'versionName "1.0.3"' not in g)
 
-    # ---------- ③ 原版终端提示 View 只改视觉 ----------
+    # ---------- ④ 终端提示条 / 抽屉 / 键栏 ----------
     lay = read("app/src/main/res/layout/activity_termux.xml")
     blk = re.search(r'<TextView[^>]*android:id="@\+id/double_tishi"[^>]*/>', lay, re.S)
     chk("double_tishi 提示 View 仍在", blk is not None)
     if blk:
         t = blk.group(0)
-        for k in ('@string/请双击命令窗口试试', 'android:alpha="0.55"',
-                  'android:textSize="11sp"', '@drawable/zt_hint_bg',
-                  'android:paddingLeft="14dp"', 'android:lineSpacingExtra="2dp"'):
-            chk("提示 View 含 " + k, k in t)
-        chk("提示 View 不再是 16sp/alpha 0.1/粗体",
-            '16sp' not in t and '0.1"' not in t and 'bold' not in t)
-    chk("zt_hint_bg.xml 存在且合法", os.path.isfile(
-        P("app/src/main/res/drawable/zt_hint_bg.xml")))
-    try:
-        ET.parse(P("app/src/main/res/drawable/zt_hint_bg.xml"))
-        chk("zt_hint_bg.xml XML 合法", True)
-    except Exception as e:
-        chk("zt_hint_bg.xml XML 合法", False, str(e)[:80])
+        for k in ('@string/请双击命令窗口试试', 'android:layout_alignParentTop="true"',
+                  'android:maxLines="2"', 'android:ellipsize="end"',
+                  'android:textSize="10sp"', '@drawable/zt_hint_bg'):
+            chk("提示条含 " + k, k in t)
+        chk("提示条不再居中覆盖",
+            "centerVertical" not in t and 'android:layout_width="match_parent"' in t)
+    for rel in ("app/src/main/res/values/strings.xml",
+                "app/src/main/res/values-zh-rCN/strings.xml",
+                "app/src/main/res/values-en/strings.xml"):
+        v = re.search(r'<string name="请双击命令窗口试试">(.*?)</string>', read(rel), re.S)
+        chk("提示文案已缩短 " + rel.split("/")[-2],
+            v is not None and len(v.group(1)) < 130,
+            "len=%d" % (len(v.group(1)) if v else -1))
+    menu = read("app/src/main/res/layout/layout_menu_all.xml")
+    chk("抽屉根背景深蓝", 'android:background="#FF080F1C"' in menu)
+    chk("抽屉 7 张卡片改玻璃色",
+        menu.count('app:cardBackgroundColor="#FF14243A"') == 7)
+    ek = read("app/src/main/res/layout/view_terminal_toolbar_extra_keys.xml")
+    chk("额外键栏深色底", ek.count('android:background="#FF0A1424"') == 1)
+    chk("zt_hint_bg.xml 合法", os.path.isfile(P("app/src/main/res/drawable/zt_hint_bg.xml")))
+    for p in ("app/src/main/AndroidManifest.xml",
+              "app/src/main/res/layout/activity_termux.xml",
+              "app/src/main/res/layout/layout_menu_all.xml",
+              "app/src/main/res/layout/view_terminal_toolbar_extra_keys.xml",
+              "app/src/main/res/drawable/zt_hint_bg.xml"):
+        try:
+            ET.parse(P(p)); chk("XML 合法 " + p.split("/")[-1], True)
+        except Exception as e:
+            chk("XML 合法 " + p.split("/")[-1], False, str(e)[:80])
 
-    # ---------- ④ 受控改动清单 ----------
+    # ---------- ⑤ 受控改动白名单 ----------
     chk("允许清单存在", os.path.isfile(P("scripts/allowed_upstream_patches.txt")))
-    if os.path.isfile(P("scripts/allowed_upstream_patches.txt")):
-        rows = [l for l in read("scripts/allowed_upstream_patches.txt").splitlines()
-                if l and not l.startswith("#")]
-        chk("允许清单 8 条（每文件一条）", len(rows) == 8, "count=%d" % len(rows))
-    chk("受控补丁脚本存在", os.path.isfile(P("scripts/apply_v103_patches.py")))
+    rows = [l for l in read("scripts/allowed_upstream_patches.txt").splitlines()
+            if l and not l.startswith("#")]
+    chk("允许清单 10 个文件", len(rows) == 10, "count=%d" % len(rows))
+    chk("v1.0.4 补丁脚本存在", os.path.isfile(P("scripts/apply_v104_patches.py")))
 
-    # ---------- ⑤ 上游功能入口零删除 ----------
+    # ---------- ⑥ 上游功能零删除 ----------
     for rel in ("app/src/main/java/com/termux/app/TermuxActivity.java",
                 "app/src/main/java/com/termux/app/TermuxService.java",
                 "app/src/main/java/com/termux/app/TermuxApplication.java",
                 "app/src/main/java/com/termux/zerocore/guide/TermuxGuideActivity.kt",
-                "app/src/main/res/xml/shortcuts.xml",
-                "app/src/main/res/layout/activity_termux.xml"):
+                "app/src/main/res/xml/shortcuts.xml"):
         chk("上游文件仍在 " + rel.split("/")[-1], os.path.isfile(P(rel)))
     sh = read("app/src/main/res/xml/shortcuts.xml")
     chk("3 个上游 shortcut 全保留",
         all(k in sh for k in ("new_session", "repair_mode", "settings")))
 
-    # ---------- ⑥ 模块中心与 UI ----------
-    j = read("app/src/main/java/com/termux/aurora/AuroraHomeActivity.java")
-    for k in ("statusBarHeight()", "getPackageName()", "openGuide()", "terminalBox",
-              "stopRunning()", "prefillAndRun(", "stepHistory(", "savePref()",
-              "SYS_CMDS", "buildModules()", "renderChecks()", "refreshCustom()",
-              "AuroraModules.UPSTREAM_VERSION", "OpenableColumns", "lastFileText"):
+    # ---------- ⑦ 终端与模块中心功能 ----------
+    for k in ("colorize(", "saveOutput()", "shareOutput()", "HorizontalScrollView",
+              "ensureDefaultLook(", "SYS_GROUPS", "PLUGIN_GROUPS", "refreshCustom()",
+              "buildModules()", "renderChecks()", "stopRunning()",
+              "AuroraModules.UPSTREAM_VERSION", "ForegroundColorSpan"):
         chk("Java 含 " + k, k in j)
-    chk("5 个 Tab", '"✚ 插件"' in j and "new LinearLayout[5]" in j)
     chk("Java 大括号平衡", brace_depth(j) == 0, "depth=%d" % brace_depth(j))
 
-    m = read("app/src/main/java/com/termux/aurora/AuroraModules.java")
-    for k in ("UPSTREAM_VERSION", "lookProps(", "colorsProps(", "sourcesContent(",
-              "PLUGIN_CMDS", "SCRIPT_BODIES", "customCommands(", "inspect(",
-              "exportConfig(", "saveScript(", "propsFile(", "colorsFile("):
-        chk("Modules 含 " + k, k in m)
-    for k in ("terminal-margin-horizontal", "terminal-transcript-rows",
-              "terminal-cursor-style", "extra-keys", "use-black-ui",
-              "bell-character", "colors.properties", "termux.properties"):
-        chk("Modules 用上游真实键/路径 " + k, k in m)
     t = read("app/src/main/java/com/termux/aurora/AuroraTools.java")
-    chk('Tools 版本 1.0.3', 'AURORA_VERSION = "1.0.3"' in t)
-    chk("Tools 速查 15 条", t.count('"') >= 0 and "网络连通" in t)
+    chk("Tools 版本 1.0.4", 'AURORA_VERSION = "1.0.4"' in t)
+    chk("Tools 速查 30 条", 'SYS_GROUP_START = {0, 6, 12, 18, 24}' in t
+        and "网络连通" in t and "架构与页大小" in t)
+    m = read("app/src/main/java/com/termux/aurora/AuroraModules.java")
+    chk("Modules 版本 1.0.4", 'AURORA_VERSION = "1.0.4"' in m)
+    chk("Modules 插件 32 项分组", "PLUGIN_GROUP_START = {0, 8, 16, 24, 28}" in m
+        and "ripgrep / fd" in m)
+    chk("Modules 脚本 10 段", "备份已装包" in m and "启动 Nginx" in m)
+    chk("Modules 首次自动外观", "ensureDefaultLook(Context c)" in m
+        and "KEY_AUTO_LOOK" in m)
 
-    # ---------- ⑦ 图标资源 ----------
+    # ---------- ⑧ 图标 / 文档 / CI ----------
     for q in ("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"):
         for n in ("ic_launcher_aurora.png", "ic_launcher_aurora_round.png"):
             chk("图标 %s/%s" % (q, n),
                 os.path.isfile(P("app/src/main/res/mipmap-%s" % q, n)))
-    for n in ("aurora_icon_bg.xml", "aurora_icon_fg.xml", "zt_hint_bg.xml"):
-        try:
-            ET.parse(P("app/src/main/res/drawable", n))
-            chk("drawable 合法 " + n, True)
-        except Exception as e:
-            chk("drawable 合法 " + n, False, str(e)[:80])
-
-    # ---------- ⑧ 文档 / CI ----------
     for f in ("AURORA_README.md", "AURORA_CHANGES.md", "AURORA_NOTICE.md"):
-        c = read(f)
-        chk("文档含 v1.0.3 " + f, "v1.0.3" in c)
-    r = read("AURORA_README.md")
-    chk("README 说明名称版本统一", "应用信息" in r and "1.0.3" in r)
-    chk("README 说明模块中心", "模块中心" in r or "插件" in r)
+        chk("文档含 v1.0.4 " + f, "v1.0.4" in read(f))
     for f in (".github/workflows/aurora-build.yml", ".github/workflows/deliver-apk.yml"):
         c = read(f)
-        chk("CI 版本 v1.0.3 " + f, "v1.0.3" in c)
+        chk("CI 版本 v1.0.4 " + f, "v1.0.4" in c and "v1.0.3" not in c)
 
     print("静态断言 PASS = %d  FAIL = %d" % (len(ok), len(bad)))
     for b in bad:

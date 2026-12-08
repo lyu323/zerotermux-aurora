@@ -11,22 +11,32 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
+import android.graphics.Typeface;
 import android.os.Looper;
 import android.provider.OpenableColumns;
+import android.text.SpannableString;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -87,6 +97,8 @@ public class AuroraHomeActivity extends Activity {
         fontIdx = clamp(pref.getInt("font", 0), FONT_SCALES.length);
         timeoutIdx = clamp(pref.getInt("timeout", 0), TIMEOUTS.length);
         loadHistory();
+        // v1.0.4：只在用户还没有 termux.properties 时写一次推荐外观，绝不覆盖自定义配置
+        AuroraModules.ensureDefaultLook(this);
 
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -193,7 +205,7 @@ public class AuroraHomeActivity extends Activity {
         titles.setOrientation(LinearLayout.VERTICAL);
         titles.addView(AuroraUi.text(this, "极光 ZeroTermux", 23, AuroraUi.TEXT, true));
         TextView sub = AuroraUi.text(this,
-                "v" + AuroraTools.AURORA_VERSION + " · 极光终端 · 模块中心", 12, AuroraUi.SUB, false);
+                "v" + AuroraTools.AURORA_VERSION + " · 极光终端 · 命令中心", 12, AuroraUi.SUB, false);
         sub.setPadding(0, AuroraUi.dp(this, 3), 0, 0);
         titles.addView(sub);
         bar.addView(titles, new LinearLayout.LayoutParams(0,
@@ -310,7 +322,7 @@ public class AuroraHomeActivity extends Activity {
         p.addView(c, AuroraUi.lp(this, 14));
 
         LinearLayout c0 = AuroraUi.card(this);
-        c0.addView(AuroraUi.sectionRow(this, "名称 · 图标 · 版本已统一", "v1.0.3 修复"));
+        c0.addView(AuroraUi.sectionRow(this, "名称 · 图标 · 版本已统一", "已修复"));
         c0.addView(AuroraUi.text(this,
                 "之前「桌面叫极光终端、应用信息里却叫 ZeroTermux 版本 0.118.3.64」，"
                         + "是因为系统应用详情页读 <application> 的 label/icon 与 build.gradle 的 versionName，"
@@ -406,7 +418,7 @@ public class AuroraHomeActivity extends Activity {
         }
     }
 
-    // ---------------- 页 2：终端（v1.0.2 重构） ----------------
+    // ---------------- 页 2：终端 ----------------
     private void buildTerminal() {
         LinearLayout p = pages[1];
         LinearLayout c = AuroraUi.card(this);
@@ -417,6 +429,35 @@ public class AuroraHomeActivity extends Activity {
         c.addView(AuroraUi.space(this, 10));
         c.addView(AuroraUi.divider(this));
         c.addView(AuroraUi.space(this, 10));
+
+        // v1.0.4：横滑快捷命令栏，一点即跑
+        HorizontalScrollView quick = new HorizontalScrollView(this);
+        quick.setHorizontalScrollBarEnabled(false);
+        LinearLayout quickRow = AuroraUi.row(this);
+        final String[] QN = {"内核", "磁盘", "用户", "网卡", "进程", "时间", "内存", "CPU", "连通", "属性"};
+        final String[] QC = {
+                "uname -a", "df -h", "id", "ip addr 2>/dev/null || ifconfig",
+                "ps 2>/dev/null | head -20", "date",
+                "cat /proc/meminfo | head -8", "cat /proc/cpuinfo | head -12",
+                "ping -c 3 223.5.5.5", "getprop | head -25",
+        };
+        for (int i = 0; i < QN.length; i++) {
+            final int idx = i;
+            TextView chip = AuroraUi.chip(this, QN[i], false);
+            chip.setTextColor(AuroraUi.MINT);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { prefillAndRun(QC[idx]); }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.rightMargin = AuroraUi.dp(this, 6);
+            quickRow.addView(chip, lp);
+        }
+        quick.addView(quickRow, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        c.addView(quick, AuroraUi.lp(this, 12));
 
         // 运行环境 + 超时档位
         LinearLayout meta = AuroraUi.row(this);
@@ -538,27 +579,93 @@ public class AuroraHomeActivity extends Activity {
         c.addView(termScroll);
         p.addView(c, AuroraUi.lp(this, 14));
 
-        // 系统命令速查（2 列）
+        // v1.0.4：系统命令速查 30 条，按 5 组渲染
         LinearLayout c2 = AuroraUi.card(this);
-        c2.addView(AuroraUi.sectionRow(this, "📋 系统命令速查", "点一下直接跑"));
-        for (int i = 0; i < AuroraTools.SYS_NAMES.length; i += 2) {
-            LinearLayout line = AuroraUi.row(this);
-            for (int k = 0; k < 2 && i + k < AuroraTools.SYS_NAMES.length; k++) {
-                final int idx = i + k;
-                TextView chip = AuroraUi.chip(this, AuroraTools.SYS_NAMES[idx]);
-                chip.setGravity(Gravity.CENTER);
-                chip.setOnClickListener(new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        prefillAndRun(AuroraTools.SYS_CMDS[idx]);
-                    }
-                });
-                LinearLayout.LayoutParams lp = cell();
-                if (k == 0) lp.rightMargin = AuroraUi.dp(this, 6);
-                line.addView(chip, lp);
+        c2.addView(AuroraUi.sectionRow(this, "📋 系统命令速查",
+                AuroraTools.SYS_NAMES.length + " 条 · 点一下直接跑"));
+        for (int g = 0; g < AuroraTools.SYS_GROUPS.length; g++) {
+            int from = AuroraTools.SYS_GROUP_START[g];
+            int to = (g + 1 < AuroraTools.SYS_GROUP_START.length)
+                    ? AuroraTools.SYS_GROUP_START[g + 1] : AuroraTools.SYS_NAMES.length;
+            TextView gt = AuroraUi.text(this, "— " + AuroraTools.SYS_GROUPS[g] + " —",
+                    11, AuroraUi.BLUE, true);
+            gt.setPadding(0, AuroraUi.dp(this, 6), 0, AuroraUi.dp(this, 4));
+            c2.addView(gt);
+            for (int i = from; i < to; i += 2) {
+                LinearLayout line = AuroraUi.row(this);
+                for (int k = 0; k < 2 && i + k < to; k++) {
+                    final int idx = i + k;
+                    TextView chip = AuroraUi.chip(this, AuroraTools.SYS_NAMES[idx]);
+                    chip.setGravity(Gravity.CENTER);
+                    chip.setOnClickListener(new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            prefillAndRun(AuroraTools.SYS_CMDS[idx]);
+                        }
+                    });
+                    LinearLayout.LayoutParams lp = cell();
+                    if (k == 0) lp.rightMargin = AuroraUi.dp(this, 6);
+                    line.addView(chip, lp);
+                }
+                c2.addView(line, AuroraUi.lp(this, 6));
             }
-            c2.addView(line, AuroraUi.lp(this, 6));
         }
         p.addView(c2, AuroraUi.lp(this, 14));
+
+        // v1.0.4：输出与命令的更多操作
+        LinearLayout c2b = AuroraUi.card(this);
+        c2b.addView(AuroraUi.sectionRow(this, "✦ 输出与命令", "更多功能"));
+        LinearLayout r2 = AuroraUi.row(this);
+        TextView save = smallBtn("💾 保存输出", false);
+        TextView shareOut = smallBtn("↗ 分享输出", false);
+        TextView fav = smallBtn("★ 收藏命令", false);
+        r2.addView(save, cell()); r2.addView(shareOut, cell()); r2.addView(fav, cell());
+        save.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { saveOutput(); }
+        });
+        shareOut.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { shareOutput(); }
+        });
+        fav.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                String s = termInput.getText().toString().trim();
+                if (s.length() == 0) { toast("输入框为空"); return; }
+                ArrayList<String> l = AuroraModules.customCommands(AuroraHomeActivity.this);
+                l.remove(s); l.add(0, s);
+                AuroraModules.saveCustom(AuroraHomeActivity.this, l);
+                refreshCustom(); toast("已收藏到「插件 → 自定义命令」");
+            }
+        });
+        c2b.addView(r2, AuroraUi.lp(this, 8));
+        LinearLayout r3 = AuroraUi.row(this);
+        TextView batch = smallBtn("▤ 批量填前 3 条历史", false);
+       TextView loadFav = smallBtn("★ 载入收藏第 1 条", false);
+        TextView openTerm = smallBtn("▶ 进完整终端", true);
+        r3.addView(batch, cell()); r3.addView(loadFav, cell()); r3.addView(openTerm, cell());
+        batch.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (history.isEmpty()) { toast("暂无历史"); return; }
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < Math.min(3, history.size()); i++) {
+                    if (i > 0) sb.append('\n');
+                    sb.append(history.get(i));
+                }
+                termInput.setText(sb.toString());
+                toast("已填入 3 条，点 ▶ 运行会依次执行");
+            }
+        });
+        loadFav.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                ArrayList<String> l = AuroraModules.customCommands(AuroraHomeActivity.this);
+                if (l.isEmpty()) { toast("暂无收藏"); return; }
+                termInput.setText(l.get(0));
+                toast("已载入，点 ▶ 运行");
+            }
+        });
+        openTerm.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openOriginal(); }
+        });
+        c2b.addView(r3);
+        p.addView(c2b, AuroraUi.lp(this, 14));
 
         // pkg 命令：复制到完整终端
         LinearLayout c3 = AuroraUi.card(this);
@@ -661,13 +768,80 @@ public class AuroraHomeActivity extends Activity {
     private void appendTerm(String s) {
         termBuf.append(s);
         if (termBuf.length() > 16000) termBuf.delete(0, termBuf.length() - 12000);
-        outText.setText(termBuf.toString());
-        outText.setTextColor(AuroraUi.MINT);
+        outText.setText(colorize(termBuf.toString()));
         if (termScroll != null) {
             termScroll.post(new Runnable() {
                 @Override public void run() { termScroll.fullScroll(View.FOCUS_DOWN); }
             });
         }
+    }
+
+    /** v1.0.4：逐行着色，像真终端一样把命令 / 错误 / 成功 / 元数据分开。 */
+    private SpannableString colorize(String s) {
+        SpannableString sp = new SpannableString(s);
+        int start = 0;
+        for (String line : s.split("\n", -1)) {
+            int end = start + line.length();
+            if (end > s.length()) end = s.length();
+            int color = AuroraUi.TEXT;
+            boolean bold = false;
+            String low = line.toLowerCase(Locale.US);
+            if (line.startsWith("$ ") || line.startsWith("  ")) {
+                color = AuroraUi.MINT; bold = true;
+            } else if (line.startsWith("---")) {
+                color = AuroraUi.SUB;
+            } else if (line.startsWith("✓") || line.startsWith("■") || line.startsWith("⚠")
+                    || line.startsWith("✗")) {
+                color = line.startsWith("✓") ? AuroraUi.OK
+                        : (line.startsWith("✗") ? AuroraUi.ERR : AuroraUi.WARN);
+                bold = true;
+            } else if (low.contains("error") || low.contains("fail")
+                    || low.contains("not found") || low.contains("denied")
+                    || low.contains("no such") || low.contains("cannot")) {
+                color = AuroraUi.ERR;
+            } else if (low.contains(" ok") || low.contains("done") || low.contains("hit:")
+                    || low.contains("success") || low.contains("已启动")) {
+                color = AuroraUi.OK;
+            } else if (line.startsWith("#") || line.startsWith("== ")
+                    || line.startsWith("---")) {
+                color = AuroraUi.BLUE; bold = true;
+            }
+            if (start < end) {
+                sp.setSpan(new ForegroundColorSpan(color), start, end, 0);
+                if (bold) sp.setSpan(new StyleSpan(Typeface.BOLD), start, end, 0);
+            }
+            start = end + 1;
+        }
+        return sp;
+    }
+
+    private void saveOutput() {
+        String body = termBuf.toString();
+        if (body.length() == 0) { toast("输出为空"); return; }
+        try {
+            File d = new File(getFilesDir(), "aurora-logs");
+            if (!d.exists() && !d.mkdirs()) { toast("建目录失败"); return; }
+            String name = "term-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.CHINA)
+                    .format(new Date()) + ".txt";
+            File f = new File(d, name);
+            FileOutputStream o = new FileOutputStream(f, false);
+            o.write(body.getBytes("UTF-8"));
+            o.flush(); o.close();
+            copyText("log-path", f.getAbsolutePath());
+            toast("已保存 " + f.getAbsolutePath() + "\n路径已复制");
+        } catch (Exception e) {
+            toast("保存失败：" + e.getClass().getSimpleName());
+        }
+    }
+
+    private void shareOutput() {
+        String body = termBuf.toString();
+        if (body.length() == 0) { toast("输出为空"); return; }
+        Intent i = new Intent(Intent.ACTION_SEND);
+        i.setType("text/plain");
+        i.putExtra(Intent.EXTRA_TEXT, body);
+        try { startActivity(Intent.createChooser(i, "分享终端输出")); }
+        catch (Exception e) { toast("没有可分享的应用"); }
     }
 
     private void stopRunning() {
@@ -694,7 +868,7 @@ public class AuroraHomeActivity extends Activity {
         openOriginal();
     }
 
-    // ---------------- 页 3：模块中心（v1.0.3 新增） ----------------
+    // ---------------- 页 3：模块中心（模块中心） ----------------
     private void buildModules() {
         LinearLayout p = pages[2];
 
@@ -842,23 +1016,32 @@ public class AuroraHomeActivity extends Activity {
         // 4) 插件速装
         LinearLayout c4 = AuroraUi.card(this);
         c4.addView(AuroraUi.sectionRow(this, "◈ 插件与运行时速装",
-                AuroraModules.PLUGIN_NAMES.length + " 项"));
-        for (int i = 0; i < AuroraModules.PLUGIN_NAMES.length; i += 2) {
-            LinearLayout line = AuroraUi.row(this);
-            for (int k = 0; k < 2 && i + k < AuroraModules.PLUGIN_NAMES.length; k++) {
-                final int idx = i + k;
-                TextView chip = AuroraUi.chip(this, AuroraModules.PLUGIN_NAMES[idx]);
-                chip.setGravity(Gravity.CENTER);
-                chip.setOnClickListener(new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        copyAndOpen(AuroraModules.PLUGIN_CMDS[idx]);
-                    }
-                });
-                LinearLayout.LayoutParams lp = cell();
-                if (k == 0) lp.rightMargin = AuroraUi.dp(this, 6);
-                line.addView(chip, lp);
+                AuroraModules.PLUGIN_NAMES.length + " 项 · " + AuroraModules.PLUGIN_GROUPS.length + " 组"));
+        for (int g = 0; g < AuroraModules.PLUGIN_GROUPS.length; g++) {
+            int from = AuroraModules.PLUGIN_GROUP_START[g];
+            int to = (g + 1 < AuroraModules.PLUGIN_GROUP_START.length)
+                    ? AuroraModules.PLUGIN_GROUP_START[g + 1] : AuroraModules.PLUGIN_NAMES.length;
+            TextView gt = AuroraUi.text(this, "— " + AuroraModules.PLUGIN_GROUPS[g] + " —",
+                    11, AuroraUi.BLUE, true);
+            gt.setPadding(0, AuroraUi.dp(this, 6), 0, AuroraUi.dp(this, 4));
+            c4.addView(gt);
+            for (int i = from; i < to; i += 2) {
+                LinearLayout line = AuroraUi.row(this);
+                for (int k = 0; k < 2 && i + k < to; k++) {
+                    final int idx = i + k;
+                    TextView chip = AuroraUi.chip(this, AuroraModules.PLUGIN_NAMES[idx]);
+                    chip.setGravity(Gravity.CENTER);
+                    chip.setOnClickListener(new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            copyAndOpen(AuroraModules.PLUGIN_CMDS[idx]);
+                        }
+                    });
+                    LinearLayout.LayoutParams lp = cell();
+                    if (k == 0) lp.rightMargin = AuroraUi.dp(this, 6);
+                    line.addView(chip, lp);
+                }
+                c4.addView(line, AuroraUi.lp(this, 6));
             }
-            c4.addView(line, AuroraUi.lp(this, 6));
         }
         p.addView(c4, AuroraUi.lp(this, 14));
 
@@ -977,9 +1160,9 @@ public class AuroraHomeActivity extends Activity {
 
     // ---------------- 页 4：扩展 ----------------
     private void buildExtend() {
-        LinearLayout p = pages[2];
+        LinearLayout p = pages[3];
 
-        // v1.0.2 新增：脚本片段
+        // 脚本片段
         LinearLayout cs = AuroraUi.card(this);
         cs.addView(AuroraUi.sectionRow(this, "✦ 脚本片段", "填入终端并立即执行"));
         cs.addView(AuroraUi.text(this,
@@ -1118,9 +1301,9 @@ public class AuroraHomeActivity extends Activity {
         fileText.setText(lastFileText.trim());
     }
 
-    // ---------------- 页 4：关于 ----------------
+    // ---------------- 页 5：关于 ----------------
     private void buildAbout() {
-        LinearLayout p = pages[3];
+        LinearLayout p = pages[4];
         LinearLayout c = AuroraUi.card(this);
         c.addView(AuroraUi.sectionRow(this, "法律声明（GPLv3）"));
         c.addView(AuroraUi.text(this,
@@ -1136,30 +1319,32 @@ public class AuroraHomeActivity extends Activity {
         LinearLayout c2 = AuroraUi.card(this);
         c2.addView(AuroraUi.sectionRow(this, "上游改动范围", "受控白名单"));
         c2.addView(AuroraUi.text(this,
-                "v1.0.3 起按你的要求解除「不改上游」限制，但只做 8 处元数据/视觉改动，"
-                        + "任何类、方法、资源引用、功能入口都没删：\n\n"
-                        + "① build.gradle：versionCode 119 / versionName 1.0.3\n"
-                        + "② 5 个 values*/strings.xml：仅 app_name 的值\n"
+                "解除「不改上游」限制后，所有改动都落在 scripts/allowed_upstream_patches.txt "
+                        + "白名单里，且只动元数据与视觉，任何类、方法、资源引用、功能入口都没删：\n\n"
+                        + "① build.gradle：versionCode 120 / versionName 1.0.4\n"
+                        + "② 5 个 values*/strings.xml：app_name + 提示文案\n"
                         + "③ AndroidManifest：application 的 icon / roundIcon\n"
-                        + "④ activity_termux.xml：仅 double_tishi 提示 View 的视觉属性\n"
-                        + "⑤ 新增 drawable/zt_hint_bg.xml（提示卡片底）\n"
-                        + "⑥ 引导页 LAUNCHER→DEFAULT、追加极光首页（早期版本）\n\n"
-                        + "其余 2057 个上游文件逐字未改，verify_upstream.py 逐项校验。\n"
+                        + "④ activity_termux.xml：仅 double_tishi 提示 View 的位置与视觉\n"
+                        + "⑤ layout_menu_all.xml / 额外键栏 XML：卡片与背景配色\n"
+                        + "⑥ 新增 drawable/zt_hint_bg.xml（提示卡片底）\n"
+                        + "⑦ 引导页 LAUNCHER→DEFAULT、追加极光首页（早期版本）\n\n"
+                        + "其余上游文件逐字未改，verify_upstream.py 逐项校验原始与允许后 hash。\n"
                         + "上游基线版本 " + AuroraModules.UPSTREAM_VERSION + " 如实保留。",
                 12, AuroraUi.SUB, false));
         p.addView(c2, AuroraUi.lp(this, 14));
 
         LinearLayout c4 = AuroraUi.card(this);
-        c4.addView(AuroraUi.sectionRow(this, "v1.0.3 更新记录", "本版"));
+        c4.addView(AuroraUi.sectionRow(this, "v1.0.4 更新记录", "本版"));
         c4.addView(AuroraUi.text(this,
-                "· 名称/图标/版本统一：应用信息页与桌面都显示「极光终端 1.0.3」\n"
-                        + "· 原版终端半透明水印改成清晰卡片，不再糊在命令行上\n"
-                        + "· 新增「✚ 插件」整页：环境自检 / 4 套外观 / 4 套配色\n"
-                        + "· 一键固定 apt 镜像，解决 pkg 逐条测速刷屏\n"
-                        + "· 16 项插件速装 + 6 段脚本库（真写入 home）+ 自定义命令持久化\n"
-                        + "· 系统命令速查补 DNS / 连通性 / 进程快照，共 15 条\n"
-                        + "· 配置导出、当前源查看、脚本保存后自动复制运行命令\n"
-                        + "· 底栏 5 格布局、按压反馈与副标题细节同步",
+                "· 修复：Tab 扩到 5 格后「关于」页白屏（扩展/关于索引未后移）\n"
+                        + "· 原版终端提示改成顶部细条 + 短文案，不再盖住命令行代码\n"
+                        + "· 上游抽屉菜单与额外键栏受控美化（圆角/深蓝卡片/间距）\n"
+                        + "· 终端输出逐行着色：命令薄荷、错误红、成功绿、元数据蓝\n"
+                        + "· 顶部横滑快捷栏 10 条；速查 15→30 条按 5 组渲染\n"
+                        + "· 插件 16→32 项按 5 组；脚本库 6→10 段\n"
+                        + "· 输出保存到文件 / 分享 / 命令收藏 / 批量填历史\n"
+                        + "· 首次启动自动写推荐终端外观（已有配置绝不覆盖）\n"
+                        + "· 新增「每页仅赋值一次」断言，杜绝同类白屏回归",
                 12, AuroraUi.SUB, false));
         p.addView(c4, AuroraUi.lp(this, 14));
 
