@@ -1,0 +1,11 @@
+# v1.0.3 受控上游改动允许清单
+# 原始SHA  允许后SHA  文件  说明
+
+8516d8b06cf335acb7c7bf81c7927731a29f59feaae98a4b4dc3a73997f2665b  238303dd7b1ba4377077392fc5f9d3ad0b0b7fdc1e8c50c48d7b904856efeebd  app/build.gradle  versionCode 118->119; versionName 0.118.3.64->1.0.3
+e3c6afd8a510a74ff5afaa0c0bd0b65bd9c9dd864aab8bae2365bfeb53dfdc31  1177ba88aa19c1b1ca3da07a8d8a44a4a0bffdadb032cb36063839a34d4a3778  app/src/main/AndroidManifest.xml  application icon/roundIcon -> aurora (v1.0.1 单入口改动另计)
+f2e3798cf75e990e9cf314eff7b02876cbf6165945f65481002aea618b859f1d  e47f2e7300e8d39b55846e3e266162a5952ad214d9ee027a755ead6db5cb36ac  app/src/main/res/layout/activity_termux.xml  double_tishi 仅视觉: alpha/字号/背景/内边距
+09bd278040f538c105b06102665de77ba1b0d5ddc30f0588f2350289f4513f11  aeadeafb789be443aa5f94d4c115f4d04b09c142728f66b7c3aec3341afac7cd  app/src/main/res/values/strings.xml  app_name -> 极光终端 / Aurora Termux
+f26828dafdccbcf7d48b2f6d2ffc9c02d55e304a05b77f2e872be2683e7cf95f  04017c6407318912c4da43f8a6d2933eda563729dd0e030a58f4fb42bc94aaac  app/src/main/res/values-en/strings.xml  app_name -> 极光终端 / Aurora Termux
+f7017d66a79900d051d7932a853c706af130b646591f644944472197567d2b60  06d11b6334e6166681d4f3c471243f67c96e85971b69687a5616d081d0ebd019  app/src/main/res/values-in/strings.xml  app_name -> 极光终端 / Aurora Termux
+ec90c3bfbaa71707b3b1d4f4e78a4899f8281226863e9b029a88cbe2d21799ec  e25edec4e6324b15b43f012043f17c6f7af6fa42cbfd5de309274abaa721bea9  app/src/main/res/values-pt-rBR/strings.xml  app_name -> 极光终端 / Aurora Termux
+d87cd486bc4ff40ddf66add74114c17c8c61db35e1041f67a3b9f50766e83b6a  65c2cbf58b1b240ee1311ff543e9a32d067ba764df921647c53d0358cb612de3  app/src/main/res/values-zh-rCN/strings.xml  app_name -> 极光终端 / Aurora Termux

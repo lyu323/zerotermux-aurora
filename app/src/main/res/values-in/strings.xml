@@ -16,7 +16,7 @@
     <string name="application_name">&TERMUX_APP_NAME;</string>
     <string name="shared_user_label">Pengguna ZeroTermux</string>
 
-    <string name="app_name">ZeroTermux</string>
+    <string name="app_name">极光终端</string>
 
     <!-- Termux RUN_COMMAND permission -->
     <string name="permission_run_command_label">Run commands in &TERMUX_APP_NAME; environment</string>

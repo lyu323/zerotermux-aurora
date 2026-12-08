@@ -13,7 +13,7 @@ import android.widget.TextView;
 /**
  * 极光图形层视觉组件：深色玻璃卡片 + 薄荷描边 + 8pt 网格。
  * 纯 Java，不引用上游任何类、不新增 XML 布局。
- * v1.0.2：等宽终端输出、按压反馈、带副标题的分区行。
+ * 历史：等宽终端输出、按压反馈、带副标题的分区行。
  */
 public final class AuroraUi {
 
@@ -65,7 +65,7 @@ public final class AuroraUi {
         return t;
     }
 
-    /** v1.0.2：等宽字体，用于命令输出与代码块。 */
+    /** 历史：等宽字体，用于命令输出与代码块。 */
     public static TextView mono(Context c, String s, float sp, int color) {
         TextView t = text(c, s, sp, color, false);
         t.setTypeface(Typeface.MONOSPACE);
@@ -73,7 +73,7 @@ public final class AuroraUi {
         return t;
     }
 
-    /** v1.0.2：横向行容器。 */
+    /** 历史：横向行容器。 */
     public static LinearLayout row(Context c) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.HORIZONTAL);
@@ -81,7 +81,7 @@ public final class AuroraUi {
         return l;
     }
 
-    /** v1.0.2：细分隔线。 */
+    /** 历史：细分隔线。 */
     public static View divider(Context c) {
         View v = new View(c);
         v.setBackgroundColor(0x223A4E6B);
@@ -94,7 +94,7 @@ public final class AuroraUi {
         return sectionRow(c, s, null);
     }
 
-    /** v1.0.2：分区标题右侧可带一句浅色提示。 */
+    /** 历史：分区标题右侧可带一句浅色提示。 */
     public static LinearLayout sectionRow(Context c, String s, String hint) {
         LinearLayout wrap = row(c);
         wrap.setPadding(0, dp(c, 8), 0, dp(c, 6));
@@ -120,7 +120,7 @@ public final class AuroraUi {
         return l;
     }
 
-    /** v1.0.2：终端输出框（近黑底 + 薄荷细边）。 */
+    /** 历史：终端输出框（近黑底 + 薄荷细边）。 */
     public static TextView terminalBox(Context c, String initial) {
         TextView t = mono(c, initial, 11, MINT);
         t.setPadding(dp(c, 12), dp(c, 12), dp(c, 12), dp(c, 12));
@@ -147,7 +147,7 @@ public final class AuroraUi {
         return chip(c, s, false);
     }
 
-    /** v1.0.2：选中态 chip 用薄荷描边 + 深色填充。 */
+    /** 历史：选中态 chip 用薄荷描边 + 深色填充。 */
     public static TextView chip(Context c, String s, boolean active) {
         TextView t = text(c, s, 12, active ? MINT : SUB, active);
         t.setPadding(dp(c, 11), dp(c, 7), dp(c, 11), dp(c, 7));
@@ -159,7 +159,7 @@ public final class AuroraUi {
         return t;
     }
 
-    /** v1.0.2：轻量按压反馈，不引入 selector XML。
+    /** 历史：轻量按压反馈，不引入 selector XML。
      *  DOWN 必须返回 false 才能让 click 触发，因此不依赖 UP 回调，改用短延时复位。 */
     public static void press(final View v) {
         v.setOnTouchListener(new View.OnTouchListener() {

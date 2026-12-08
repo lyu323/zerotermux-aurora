@@ -1,4 +1,4 @@
-# 极光 ZeroTermux · 图形增量层 v1.0.2
+# 极光 ZeroTermux · 图形增量层 v1.0.3
 
 **基底**：[hanxinhao000/ZeroTermux](https://github.com/hanxinhao000/ZeroTermux) main 分支（versionName `0.118.3.64`，versionCode `118`）
 **做法**：拉上游完整源码，**Java / Kotlin / 资源 / gradle / 签名配置全不碰**，只在 `AndroidManifest.xml` 做一处受控修改，再纯增量叠加图形层。
@@ -40,8 +40,9 @@ Manifest 是唯一特例，允许且仅允许两处：① 上游 `TermuxGuideAct
 | --- | --- |
 | 总览 | 设备 / Android 版本 / ABI / `$PREFIX` / 用户态是否已解压 / 私有目录 / 可用空间；单入口说明、「进入完整终端」+「首次初始化」+ **一键系统体检** |
 | 终端 | `/system/bin/sh -c` 真执行；等宽输出 + 命令回显 + 自动滚底、耗时与退出码、**可手动停止**、8/15/30 秒三档超时、20 条历史持久化与上/下翻、12 条系统命令速查 |
+| 插件 | **模块中心**：环境自检、4 套终端外观预设（写 `termux.properties`）、4 套配色（写 `colors.properties`）、4 个镜像一键固定 `sources.list`、16 项插件速装、6 段脚本库（真保存到 home）、自定义命令持久化、配置导出 |
 | 扩展 | **6 段脚本片段一键填入并运行**、8 种语言运行时速查、**📂 文件速览**（SAF 零权限，显示名称/大小/行数/前 20 行 + 复制内容）、边界说明 |
-| 关于 | GPLv3 声明、上游来源、改动范围、**v1.0.2 更新记录**、分享环境信息 |
+| 关于 | GPLv3 声明、上游来源、改动范围、**v1.0.3 更新记录**、分享环境信息 |
 
 新增代码在 `app/src/main/java/com/termux/aurora/`，**不 import 上游任何类**，通过 `ComponentName(getPackageName(), ...)` 显式拉起原版终端与引导页（不再硬编码包名）。
 
@@ -62,6 +63,11 @@ Manifest 是唯一特例，允许且仅允许两处：① 上游 `TermuxGuideAct
 
 这是「不改源码」的必然代价。要既不动上游源码又和官方共存，只能改 `applicationId` + 重编译 bootstrap，那就得动配置与二进制，不在本版范围内。
 
+**桌面、应用信息页、关于页三处名称/图标/版本已统一**：都显示「极光终端」、
+薄荷自适应图标、版本 `1.0.3`；上游基线 `0.118.3.64` 在关于页如实保留。
+之前不一致是因为系统应用详情页读 `<application>` 的 label/icon 与
+`build.gradle` 的 `versionName`，桌面却读启动 Activity 自己的 label/icon。
+
 **本版起桌面只有一个「极光终端」图标。**上游 `TermuxGuideActivity` 的 `LAUNCHER` 已改为 `DEFAULT`，不再被桌面枚举；它仍可从总览页的「首次初始化 / 引导页」按钮进入，`LEANBACK_LAUNCHER` 与长按快捷方式也保留在极光图标上。
 
 ## 构建
@@ -76,7 +82,7 @@ python3 scripts/verify_upstream.py
 
 `-Darch=` 可选 `arm` / `arm64` / `x86` / `x86_64` / `all` / `universal`（上游自带逻辑，未改）。
 
-推到 GitHub 后 `.github/workflows/aurora-build.yml` 先跑 `scripts/assert_release.py`（单入口 / 图标 / 终端功能 / 版本一致性），再装 SDK/NDK → 编译 arm64 → `apksigner verify` → 上传构件 → 发 Release；`deliver-apk.yml` 再把 APK 推到独立 `apk` 分支便于交付。上游自带的 `.github/workflows/CI.yml`、`build.yml` 与根目录 `android.yml` 都**原样保留**。
+推到 GitHub 后 `.github/workflows/aurora-build.yml` 先跑 `scripts/assert_release.py`（单入口 / 名称图标版本统一 / 受控改动 / 上游功能零删除 / 模块中心），再装 SDK/NDK → 编译 arm64 → `apksigner verify` → 上传构件 → 发 Release；`deliver-apk.yml` 再把 APK 推到独立 `apk` 分支便于交付。上游自带的 `.github/workflows/CI.yml`、`build.yml` 与根目录 `android.yml` 都**原样保留**。
 
 ## 如实边界
 
@@ -89,3 +95,15 @@ python3 scripts/verify_upstream.py
 ## 逐文件改动清单
 
 见 `AURORA_CHANGES.md`。
+
+
+## v1.0.3 名称与版本说明
+
+| 位置 | 之前 | 现在 |
+| --- | --- | --- |
+| 桌面启动器 | 极光终端 / 薄荷图标 | 极光终端 / 薄荷图标 |
+| 系统「应用信息」 | ZeroTermux / 黑图标 / 0.118.3.64 | **极光终端 / 薄荷图标 / 1.0.3** |
+| 上游关于页 | ZeroTermux | 极光终端（app_name 统一） |
+
+`versionCode 118 → 119`，`versionName "0.118.3.64" → "1.0.3"`；上游 `validateVersionName()`
+本身是空实现，换版本名不会触发构建失败。包名 `com.termux` 与签名证书不变。

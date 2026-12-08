@@ -20,7 +20,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p out
-          gh release download v1.0.2 --pattern "*.apk" --dir out
+          gh release download v1.0.3 --pattern "*.apk" --dir out
           ls -lh out/
 
       - name: 推送 APK 到独立 apk 分支
@@ -32,8 +32,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git checkout --orphan apk
           git rm -rf . >/dev/null 2>&1 || true
-          cp /tmp/aurora.apk ./ZeroTermux-Aurora-v1.0.2-arm64.apk
-          git add -f ZeroTermux-Aurora-v1.0.2-arm64.apk
-          git commit -m "APK v1.0.2 arm64"
+          cp /tmp/aurora.apk ./ZeroTermux-Aurora-v1.0.3-arm64.apk
+          git add -f ZeroTermux-Aurora-v1.0.3-arm64.apk
+          git commit -m "APK v1.0.3 arm64"
           git push -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" apk
           echo "apk 分支已推送"

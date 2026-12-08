@@ -15,11 +15,11 @@ import java.util.concurrent.atomic.AtomicReference;
  * 环境体检 + 轻量系统 Shell + 速查数据。
  * 全部是新增代码，不调用、不修改 ZeroTermux 任何原有类。
  *
- * v1.0.2：执行可取消、可设超时、返回耗时；新增脚本片段与系统命令速查表。
+ * 历史：执行可取消、可设超时、返回耗时；新增脚本片段与系统命令速查表。
  */
 public final class AuroraTools {
 
-    public static final String AURORA_VERSION = "1.0.2";
+    public static final String AURORA_VERSION = "1.0.3";
     public static final String PREFIX = "/data/data/com.termux/files/usr";
 
     private AuroraTools() {}
@@ -175,6 +175,7 @@ public final class AuroraTools {
             "内核信息", "设备型号", "Android 版本", "当前用户",
             "磁盘占用", "内存概要", "网卡地址", "路由表",
             "运行时间", "系统时间", "CPU 信息", "挂载点",
+            "DNS 配置", "网络连通", "进程快照",
     };
     public static final String[] SYS_CMDS = {
             "uname -a",
@@ -189,6 +190,9 @@ public final class AuroraTools {
             "date",
             "cat /proc/cpuinfo | head -12",
             "cat /proc/mounts | head -12",
+            "getprop net.dns1; getprop net.dns2; cat /etc/resolv.conf 2>/dev/null",
+            "ping -c 3 223.5.5.5",
+            "ps 2>/dev/null | head -20",
     };
 
     /** v1.0.2 新增：多命令脚本片段，一键填入终端并运行。 */
