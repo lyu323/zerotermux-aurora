@@ -75,8 +75,13 @@ def fix_text(s: str):
     hits = [m for m in STRING_RE.finditer(s) if needs_fix(m.group(2))]
     if not hits:
         return s, 0
-    return STRING_RE.sub(
-        lambda m: m.group(1) + normalize(m.group(2)) + m.group(3), s), len(hits)
+
+    def repl(mm):
+        v = mm.group(2)
+        # 只对需要修补的字符串做规范化；CDATA / 带 XML 标签的原样保留
+        return mm.group(1) + (normalize(v) if needs_fix(v) else v) + mm.group(3)
+
+    return STRING_RE.sub(repl, s), len(hits)
 
 
 def fix_xml_file(p: str, label: str) -> int:
