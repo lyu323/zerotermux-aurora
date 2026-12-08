@@ -83,10 +83,10 @@ jobs:
           mkdir -p out
           APK=$(find app/build/outputs/apk -name "*.apk" | head -1)
           echo "源 APK: $APK"
-          cp "$APK" out/ZeroTermux-Aurora-v1.0.1-arm64.apk
+          cp "$APK" out/ZeroTermux-Aurora-v1.0.2-arm64.apk
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort | tail -1)
           if [ -n "$APKSIGNER" ]; then
-            "$APKSIGNER" verify --verbose out/ZeroTermux-Aurora-v1.0.1-arm64.apk
+            "$APKSIGNER" verify --verbose out/ZeroTermux-Aurora-v1.0.2-arm64.apk
           fi
           ls -lh out/
 
@@ -95,25 +95,27 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ZeroTermux-Aurora-APK
-          path: out/ZeroTermux-Aurora-v1.0.1-arm64.apk
+          path: out/ZeroTermux-Aurora-v1.0.2-arm64.apk
 
       - name: 发布 Release
         if: success()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES="基于 hanxinhao000/ZeroTermux 0.118.3.64 的图形增量层 v1.0.1。
+          NOTES="基于 hanxinhao000/ZeroTermux 0.118.3.64 的图形增量层 v1.0.2。
           上游 2065 个文件逐字未改；Manifest 仅一处受控修改（引导页 LAUNCHER→DEFAULT）+ 一处纯追加。
           桌面只保留「极光终端」一个图标，上游引导页仍可从总览页「首次初始化」进入。
           包名 com.termux、签名沿用上游 phone.jks：与上游 ZeroTermux 可覆盖升级；
           与官方 Termux 同包名不同证书，装前需卸载官方版。
-          v1.0.1：桌面只保留「极光终端」一个图标（上游引导页 LAUNCHER 改 DEFAULT，
-          仍可从总览页「首次初始化」进入）；新增独立自适应图标、状态栏安全边距、
-          选中态描边、复制输出、直达引导页按钮。
+          桌面只保留「极光终端」一个图标（上游引导页 LAUNCHER 改 DEFAULT，
+          仍可从总览页「首次初始化」进入）；独立自适应图标、状态栏安全边距。
+          v1.0.2：终端页重构（等宽输出/命令回显/自动滚底/耗时/可停止/三档超时/
+          历史持久化）、12 条系统命令速查、6 段脚本片段、一键系统体检、
+          文件速览补名称大小行数与复制、字号与超时偏好记忆、按压反馈。
           arm64-v8a 单包。未经真机验证，首次启动会解压 bootstrap，请耐心等。"
-          if gh release view v1.0.1 >/dev/null 2>&1; then
-            gh release upload v1.0.1 out/ZeroTermux-Aurora-v1.0.1-arm64.apk --clobber
+          if gh release view v1.0.2 >/dev/null 2>&1; then
+            gh release upload v1.0.2 out/ZeroTermux-Aurora-v1.0.2-arm64.apk --clobber
           else
-            gh release create v1.0.1 out/ZeroTermux-Aurora-v1.0.1-arm64.apk \
-              --title "极光 ZeroTermux v1.0.1 (arm64)" --notes "$NOTES" --target main
+            gh release create v1.0.2 out/ZeroTermux-Aurora-v1.0.2-arm64.apk \
+              --title "极光 ZeroTermux v1.0.2 (arm64)" --notes "$NOTES" --target main
           fi

@@ -9,7 +9,7 @@
 
 做法：先把当前工程里「不属于上游」的增量层备份到临时目录，
 再用上游 tarball 重建目录、施加上述两处改动、把增量层复制回来，
-最后调用 verify_upstream.py 逐字节校验。可从任意一次 v1.0.1+ 工程自举。
+最后调用 verify_upstream.py 逐字节校验。可从任意一次 v1.0.2+ 工程自举。
 """
 import hashlib
 import os
@@ -28,7 +28,7 @@ DEFAULT = '<category android:name="android.intent.category.DEFAULT" />'
 
 ADD_BLOCK = """
         <!-- ===== 极光图形增量层 =====
-             v1.0.1：上方仅一处受控修改 —— TermuxGuideActivity 的 LAUNCHER
+             上方仅一处受控修改 —— TermuxGuideActivity 的 LAUNCHER
              category 改为 DEFAULT，桌面因此只显示下面这一个图标；
              引导页类名、LEANBACK_LAUNCHER、shortcuts 资源全部保留。
              其余 2065 个上游文件逐字未改。 -->

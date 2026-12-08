@@ -1,4 +1,4 @@
-# 极光 ZeroTermux · 图形增量层 v1.0.1
+# 极光 ZeroTermux · 图形增量层 v1.0.2
 
 **基底**：[hanxinhao000/ZeroTermux](https://github.com/hanxinhao000/ZeroTermux) main 分支（versionName `0.118.3.64`，versionCode `118`）
 **做法**：拉上游完整源码，**Java / Kotlin / 资源 / gradle / 签名配置全不碰**，只在 `AndroidManifest.xml` 做一处受控修改，再纯增量叠加图形层。
@@ -31,15 +31,17 @@ Manifest 是唯一特例，允许且仅允许两处：① 上游 `TermuxGuideAct
 - **独立自适应图标**（薄荷 `>_` + 深蓝极光带），与上游图标一眼可分
 - **状态栏安全边距**（按 `status_bar_height` 动态算），挖孔屏不压标题
 - **选中态薄荷描边 + 加粗**，当前在哪个 Tab 一眼看清
+- **按钮按压反馈**（140ms 自动复位，不依赖 UP 回调）、分区标题可带右侧副标题
+- **字号与超时偏好重启后保留**（SharedPreferences）
 
 ## 新增的「其他功能」
 
 | 页 | 能做什么 |
 | --- | --- |
-| 总览 | 设备 / Android 版本 / ABI / `$PREFIX` / 用户态是否已解压 / 私有目录 / 可用空间；单入口说明、「进入完整终端」+「首次初始化 / 引导页」两个按钮 |
-| 命令 | `/system/bin/sh -c` 真执行，stdout+stderr 合并、8 秒超时强杀、退出码、**复制输出**；10 条常用命令点一下复制并进原版 |
-| 扩展 | 8 种语言运行时安装命令速查；**📂 文件速览**用 SAF 选文件（零权限），显示 URI 与前 20 行文本；边界说明 |
-| 关于 | GPLv3 交互声明、上游来源、改动清单、分享环境信息 |
+| 总览 | 设备 / Android 版本 / ABI / `$PREFIX` / 用户态是否已解压 / 私有目录 / 可用空间；单入口说明、「进入完整终端」+「首次初始化」+ **一键系统体检** |
+| 终端 | `/system/bin/sh -c` 真执行；等宽输出 + 命令回显 + 自动滚底、耗时与退出码、**可手动停止**、8/15/30 秒三档超时、20 条历史持久化与上/下翻、12 条系统命令速查 |
+| 扩展 | **6 段脚本片段一键填入并运行**、8 种语言运行时速查、**📂 文件速览**（SAF 零权限，显示名称/大小/行数/前 20 行 + 复制内容）、边界说明 |
+| 关于 | GPLv3 声明、上游来源、改动范围、**v1.0.2 更新记录**、分享环境信息 |
 
 新增代码在 `app/src/main/java/com/termux/aurora/`，**不 import 上游任何类**，通过 `ComponentName(getPackageName(), ...)` 显式拉起原版终端与引导页（不再硬编码包名）。
 
@@ -60,7 +62,7 @@ Manifest 是唯一特例，允许且仅允许两处：① 上游 `TermuxGuideAct
 
 这是「不改源码」的必然代价。要既不动上游源码又和官方共存，只能改 `applicationId` + 重编译 bootstrap，那就得动配置与二进制，不在本版范围内。
 
-**v1.0.1 起桌面只有一个「极光终端」图标。**上游 `TermuxGuideActivity` 的 `LAUNCHER` 已改为 `DEFAULT`，不再被桌面枚举；它仍可从总览页的「首次初始化 / 引导页」按钮进入，`LEANBACK_LAUNCHER` 与长按快捷方式也保留在极光图标上。
+**本版起桌面只有一个「极光终端」图标。**上游 `TermuxGuideActivity` 的 `LAUNCHER` 已改为 `DEFAULT`，不再被桌面枚举；它仍可从总览页的「首次初始化 / 引导页」按钮进入，`LEANBACK_LAUNCHER` 与长按快捷方式也保留在极光图标上。
 
 ## 构建
 
@@ -74,7 +76,7 @@ python3 scripts/verify_upstream.py
 
 `-Darch=` 可选 `arm` / `arm64` / `x86` / `x86_64` / `all` / `universal`（上游自带逻辑，未改）。
 
-推到 GitHub 后 `.github/workflows/aurora-build.yml` 自动装 SDK/NDK → 编译 arm64 → `apksigner verify` → 上传构件 → 发 Release；`deliver-apk.yml` 再把 APK 推到独立 `apk` 分支便于交付。上游自带的 `.github/workflows/CI.yml`、`build.yml` 与根目录 `android.yml` 都**原样保留**。
+推到 GitHub 后 `.github/workflows/aurora-build.yml` 先跑 `scripts/assert_release.py`（单入口 / 图标 / 终端功能 / 版本一致性），再装 SDK/NDK → 编译 arm64 → `apksigner verify` → 上传构件 → 发 Release；`deliver-apk.yml` 再把 APK 推到独立 `apk` 分支便于交付。上游自带的 `.github/workflows/CI.yml`、`build.yml` 与根目录 `android.yml` 都**原样保留**。
 
 ## 如实边界
 

@@ -52,7 +52,7 @@
 | --- | --- | --- |
 | 图形层 Java | `app/src/main/java/com/termux/aurora/` 下 3 个类 | 主页 4 Tab、玻璃底栏、命令/扩展/关于；视觉组件；环境体检与 Shell |
 | 主题 | `app/src/main/res/values/aurora_theme.xml` | `Theme.Aurora`（新 style，不覆盖上游任何 style） |
-| 独立图标 | `drawable/aurora_icon_*.xml`、`mipmap-anydpi-v26/ic_launcher_aurora*.xml`、5 档 `mipmap-*/ic_launcher_aurora*.png` | 自适应图标 + 旧版 PNG，v1.0.1 新增 |
+| 独立图标 | `drawable/aurora_icon_*.xml`、`mipmap-anydpi-v26/ic_launcher_aurora*.xml`、5 档 `mipmap-*/ic_launcher_aurora*.png` | 自适应图标 + 旧版 PNG，v1.0.2 新增 |
 | CI | `.github/workflows/aurora-build.yml` / `deliver-apk.yml` | 编译 arm64 → 验签 → 发 Release → 推 apk 分支 |
 | 脚本 | `scripts/verify_upstream.py`、`assert_release.py`、`fix_build_resources.py`、`upstream_manifest_original.xml`、`zt_build.py` | 完整性校验、构建期资源修补、上游基线、工程重建 |
 | 文档/清单 | `AURORA_README.md`、`AURORA_NOTICE.md`、`AURORA_CHANGES.md`、`UPSTREAM_INTEGRITY.txt` | 说明、GPL 声明、改动清单、2066 文件 SHA-256 |
@@ -65,3 +65,16 @@
 不引用 `com.termux.app.*`、不引用 `com.termux.zerocore.*`。
 拉起原版用 `ComponentName(getPackageName(), "com.termux.app.TermuxActivity")`，
 另有 `openGuide()` 直达 `com.termux.zerocore.guide.TermuxGuideActivity`（首次 bootstrap 初始化）。
+
+
+## v1.0.2 增量（只改 3 个新增 Java 类 + 脚本/文档/CI，上游仍 0 改动）
+
+| 文件 | 变化 |
+| --- | --- |
+| `AuroraTools.java` | `AURORA_VERSION`；`run()` 支持超时档位、`AtomicReference<Process>` 句柄、`AtomicBoolean` 停止标记，返回耗时；新增 `SYS_NAMES/SYS_CMDS`（12 条）、`SCRIPT_NAMES/SCRIPT_BODIES`（6 段） |
+| `AuroraUi.java` | `mono()` 等宽文本、`terminalBox()` 终端输出框、`divider()`、`row()`、`chip(..., active)` 选中态、`sectionRow(..., hint)` 副标题、`press()` 按压反馈 |
+| `AuroraHomeActivity.java` | 终端页重构（回显 / 滚底 / 停止 / 超时 / 历史持久化 / 4 按钮行）；新增脚本片段、系统命令速查、一键体检、文件元信息与复制、偏好记忆、更新记录卡 |
+| `scripts/assert_release.py` | 断言扩到 v1.0.2：单入口 + 图标 + 终端功能 + 三语言类关键符号 |
+| 文档 / CI | 版本与 Release 说明同步 |
+
+桌面入口、图标、包名、签名、Manifest 均与 v1.0.2 前一致，未新增上游文件改动。

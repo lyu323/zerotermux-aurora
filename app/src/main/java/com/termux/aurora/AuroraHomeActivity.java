@@ -6,11 +6,13 @@ import android.content.ClipboardManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.drawable.GradientDrawable;
+import android.content.SharedPreferences;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.OpenableColumns;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -25,22 +27,31 @@ import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * 极光图形主页 —— ZeroTermux 的「增量叠加层」。
  *
  * 这个类和同包下其它两个类都是**新增文件**，不引用、不修改上游任何原有类。
  * 上游的全部界面（引导页、终端、备份恢复、容器切换、源切换、Linux 发行版…）
- * 一个都没动，点「打开原版」仍进完整 ZeroTermux。
+ * 一个都没动，点「进入完整终端」仍进完整 ZeroTermux。
  *
  * 设计：顶部 AppBar + 中部 4 页（切 visibility，不重建 View）+ 悬浮胶囊玻璃底栏。
  * 底栏只响应点按切页：没有长按、没有水滴透镜、没有拖拽吸附。
+ *
+ * v1.0.2：终端页重构（等宽输出 / 命令回显 / 可停止 / 超时档位 / 历史持久化），
+ * 新增脚本片段、系统命令速查、一键体检、文件元信息与复制、偏好记忆。
  */
 public class AuroraHomeActivity extends Activity {
 
     private static final int REQ_FILE = 7103;
-    private static final String[] TABS = {"总览", "命令", "扩展", "关于"};
+    private static final String PREF = "aurora_pref";
+    private static final String[] TABS = {"⌂ 总览", "❯ 终端", "✦ 扩展", "ⓘ 关于"};
     private static final float[] FONT_SCALES = {1.0f, 1.15f, 1.3f};
+    private static final int[] TIMEOUTS = {8, 15, 30};
+    private static final int HISTORY_MAX = 20;
+    private static final String HIST_SEP = "\u0001";
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private LinearLayout root;
@@ -48,12 +59,32 @@ public class AuroraHomeActivity extends Activity {
     private TextView[] tabs = new TextView[4];
     private TextView envText;
     private TextView fileText;
+    private TextView outText;
+    private TextView termStatus;
+    private TextView histText;
+    private EditText termInput;
+    private ScrollView termScroll;
+    private TextView runBtn;
+    private TextView[] timeoutChips = new TextView[3];
+    private final StringBuilder termBuf = new StringBuilder();
     private final ArrayList<String> history = new ArrayList<String>();
+    private final AtomicReference<Process> runningProc = new AtomicReference<Process>();
+    private final AtomicBoolean stopFlag = new AtomicBoolean(false);
+    private volatile boolean running = false;
+    private volatile String lastFileText = "";
+    private SharedPreferences pref;
     private int fontIdx = 0;
+    private int timeoutIdx = 0;
+    private int histCursor = -1;
     private int current = 0;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        pref = getSharedPreferences(PREF, MODE_PRIVATE);
+        fontIdx = clamp(pref.getInt("font", 0), FONT_SCALES.length);
+        timeoutIdx = clamp(pref.getInt("timeout", 0), TIMEOUTS.length);
+        loadHistory();
+
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(AuroraUi.BG);
@@ -61,7 +92,9 @@ public class AuroraHomeActivity extends Activity {
                 AuroraUi.dp(this, 16), AuroraUi.dp(this, 12));
 
         root.addView(appBar());
-        root.addView(AuroraUi.space(this, 14));
+        root.addView(AuroraUi.space(this, 10));
+        root.addView(AuroraUi.divider(this));
+        root.addView(AuroraUi.space(this, 12));
 
         FrameLayout stage = new FrameLayout(this);
         for (int i = 0; i < 4; i++) {
@@ -85,11 +118,22 @@ public class AuroraHomeActivity extends Activity {
         root.addView(dock());
 
         buildOverview();
-        buildShell();
+        buildTerminal();
         buildExtend();
         buildAbout();
         setContentView(root);
         select(0);
+        if (fontIdx != 0) applyFontScale(root, FONT_SCALES[fontIdx]);
+    }
+
+    private static int clamp(int v, int len) { return v < 0 || v >= len ? 0 : v; }
+
+    @Override protected void onDestroy() {
+        // 静默收尾，不弹 toast、不依赖 UI 状态
+        stopFlag.set(true);
+        Process p = runningProc.get();
+        if (p != null) { try { p.destroyForcibly(); } catch (Throwable ignored) {} }
+        super.onDestroy();
     }
 
     private int statusBarHeight() {
@@ -97,16 +141,55 @@ public class AuroraHomeActivity extends Activity {
         return id > 0 ? getResources().getDimensionPixelSize(id) : AuroraUi.dp(this, 24);
     }
 
+    // ---------------- 偏好 / 历史 ----------------
+    private void loadHistory() {
+        String raw = pref.getString("history", "");
+        if (raw.length() == 0) return;
+        String[] parts = raw.split(HIST_SEP);
+        for (int i = 0; i < parts.length && history.size() < HISTORY_MAX; i++) {
+            if (parts[i].trim().length() > 0) history.add(parts[i]);
+        }
+    }
+
+    private void savePref() {
+        StringBuilder h = new StringBuilder();
+        for (int i = 0; i < history.size(); i++) {
+            if (i > 0) h.append(HIST_SEP);
+            h.append(history.get(i));
+        }
+        pref.edit().putInt("font", fontIdx).putInt("timeout", timeoutIdx)
+                .putString("history", h.toString()).apply();
+    }
+
+    private void remember(String cmd) {
+        history.remove(cmd);
+        history.add(0, cmd);
+        while (history.size() > HISTORY_MAX) history.remove(history.size() - 1);
+        histCursor = -1;
+        savePref();
+        refreshHistory();
+    }
+
+    private void refreshHistory() {
+        if (histText == null) return;
+        if (history.isEmpty()) { histText.setText("（还没有记录）"); return; }
+        StringBuilder s = new StringBuilder();
+        for (int i = 0; i < Math.min(history.size(), 8); i++) {
+            String one = history.get(i).replace('\n', ' ');
+            if (one.length() > 46) one = one.substring(0, 46) + "…";
+            s.append(i + 1).append(". ").append(one).append('\n');
+        }
+        histText.setText(s.toString().trim());
+    }
+
     // ---------------- 顶部 ----------------
     private View appBar() {
-        LinearLayout bar = new LinearLayout(this);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout bar = AuroraUi.row(this);
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
         titles.addView(AuroraUi.text(this, "极光 ZeroTermux", 23, AuroraUi.TEXT, true));
         TextView sub = AuroraUi.text(this,
-                "v1.0.1 · 单桌面入口 · 上游功能原样保留", 12, AuroraUi.SUB, false);
+                "v" + AuroraTools.AURORA_VERSION + " · 单桌面入口 · 终端增强", 12, AuroraUi.SUB, false);
         sub.setPadding(0, AuroraUi.dp(this, 3), 0, 0);
         titles.addView(sub);
         bar.addView(titles, new LinearLayout.LayoutParams(0,
@@ -117,9 +200,8 @@ public class AuroraHomeActivity extends Activity {
             @Override public void onClick(View v) {
                 fontIdx = (fontIdx + 1) % FONT_SCALES.length;
                 applyFontScale(root, FONT_SCALES[fontIdx]);
-                Toast.makeText(AuroraHomeActivity.this,
-                        "字号 " + (int) (FONT_SCALES[fontIdx] * 100) + "%",
-                        Toast.LENGTH_SHORT).show();
+                savePref();
+                toast("字号 " + (int) (FONT_SCALES[fontIdx] * 100) + "%（已记住）");
             }
         });
         bar.addView(font);
@@ -141,11 +223,13 @@ public class AuroraHomeActivity extends Activity {
         }
     }
 
+    private void toast(String s) {
+        Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
+    }
+
     // ---------------- 底部玻璃 Dock ----------------
     private View dock() {
-        LinearLayout d = new LinearLayout(this);
-        d.setOrientation(LinearLayout.HORIZONTAL);
-        d.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout d = AuroraUi.row(this);
         d.setPadding(AuroraUi.dp(this, 8), AuroraUi.dp(this, 8),
                 AuroraUi.dp(this, 8), AuroraUi.dp(this, 8));
         d.setBackgroundDrawable(AuroraUi.glass(0xE6101A2B, AuroraUi.LINE,
@@ -154,8 +238,9 @@ public class AuroraHomeActivity extends Activity {
             final int idx = i;
             TextView t = AuroraUi.text(this, TABS[i], 13, AuroraUi.SUB, true);
             t.setGravity(Gravity.CENTER);
-            t.setPadding(AuroraUi.dp(this, 6), AuroraUi.dp(this, 10),
-                    AuroraUi.dp(this, 6), AuroraUi.dp(this, 10));
+            t.setPadding(AuroraUi.dp(this, 4), AuroraUi.dp(this, 10),
+                    AuroraUi.dp(this, 4), AuroraUi.dp(this, 10));
+            AuroraUi.press(t);
             t.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { select(idx); }
             });
@@ -185,13 +270,28 @@ public class AuroraHomeActivity extends Activity {
         }
     }
 
+    /** 小号按钮：用于一行 4 个操作，避免窄屏挤压换行。 */
+    private TextView smallBtn(String s, boolean primary) {
+        TextView b = AuroraUi.button(this, s, primary);
+        b.setTag(Float.valueOf(12f));
+        b.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f);
+        b.setPadding(AuroraUi.dp(this, 5), AuroraUi.dp(this, 11),
+                AuroraUi.dp(this, 5), AuroraUi.dp(this, 11));
+        return b;
+    }
+
+    private LinearLayout.LayoutParams cell() {
+        return new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+    }
+
     // ---------------- 页 1：总览 ----------------
     private void buildOverview() {
         LinearLayout p = pages[0];
         final AuroraTools.Env e = AuroraTools.inspect(this);
 
         LinearLayout c = AuroraUi.card(this);
-        c.addView(AuroraUi.sectionRow(this, "当前状态"));
+        c.addView(AuroraUi.sectionRow(this, "当前状态", "v" + AuroraTools.AURORA_VERSION));
         envText = AuroraUi.text(this, envLines(e), 12, AuroraUi.TEXT, false);
         c.addView(envText);
         c.addView(AuroraUi.space(this, 10));
@@ -199,7 +299,7 @@ public class AuroraHomeActivity extends Activity {
         refresh.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 envText.setText(envLines(AuroraTools.inspect(AuroraHomeActivity.this)));
-                Toast.makeText(AuroraHomeActivity.this, "已刷新", Toast.LENGTH_SHORT).show();
+                toast("已刷新");
             }
         });
         c.addView(refresh);
@@ -208,13 +308,13 @@ public class AuroraHomeActivity extends Activity {
         LinearLayout c0 = AuroraUi.card(this);
         c0.addView(AuroraUi.sectionRow(this, "单桌面入口"));
         c0.addView(AuroraUi.text(this,
-                "v1.0.1 起桌面只保留「极光终端」一个图标。上游引导页不再单独出现在桌面，"
+                "桌面只保留「极光终端」一个图标。上游引导页不再单独出现在桌面，"
                         + "但仍可从下方按钮进入，功能一个没删。",
                 12, AuroraUi.SUB, false));
         p.addView(c0, AuroraUi.lp(this, 14));
 
         LinearLayout c2 = AuroraUi.card(this);
-        c2.addView(AuroraUi.sectionRow(this, "完整 ZeroTermux"));
+        c2.addView(AuroraUi.sectionRow(this, "完整 ZeroTermux", "上游原样"));
         c2.addView(AuroraUi.text(this,
                 "上游功能一行没动：终端、备份恢复、容器切换、源切换、Linux 发行版、X11 都在。",
                 13, AuroraUi.SUB, false));
@@ -232,9 +332,22 @@ public class AuroraHomeActivity extends Activity {
         c2.addView(guide);
         p.addView(c2, AuroraUi.lp(this, 14));
 
+        LinearLayout c4 = AuroraUi.card(this);
+        c4.addView(AuroraUi.sectionRow(this, "⚡ 一键系统体检", "新增"));
+        c4.addView(AuroraUi.text(this,
+                "把设备、系统、ABI、时间等命令合成一段脚本，填入终端并立即执行。",
+                12, AuroraUi.SUB, false));
+        c4.addView(AuroraUi.space(this, 10));
+        TextView go = AuroraUi.button(this, "▶  运行体检脚本", true);
+        go.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { prefillAndRun(AuroraTools.SCRIPT_BODIES[0]); }
+        });
+        c4.addView(go);
+        p.addView(c4, AuroraUi.lp(this, 14));
+
         LinearLayout c3 = AuroraUi.card(this);
         c3.addView(AuroraUi.sectionRow(this, "快捷跳转"));
-        String[] labels = {"⚡ 系统 Shell", "📦 扩展与运行时", "⚖ 法律与来源"};
+        String[] labels = {"❯ 系统 Shell", "✦ 扩展与脚本", "ⓘ 法律与来源"};
         final int[] targets = {1, 2, 3};
         for (int i = 0; i < labels.length; i++) {
             final int t = targets[i];
@@ -248,11 +361,12 @@ public class AuroraHomeActivity extends Activity {
     }
 
     private String envLines(AuroraTools.Env e) {
-        return "设备    " + e.device + "\n"
-                + "系统    " + e.android + "\n"
-                + "ABI      " + e.abis + "\n"
-                + "PREFIX  " + AuroraTools.PREFIX + "\n"
-                + "用户态  " + (e.bootstrapReady
+        return "图形层    v" + AuroraTools.AURORA_VERSION + "\n"
+                + "设备      " + e.device + "\n"
+                + "系统      " + e.android + "\n"
+                + "ABI        " + e.abis + "\n"
+                + "PREFIX    " + AuroraTools.PREFIX + "\n"
+                + "用户态    " + (e.bootstrapReady
                 ? "✅ 已解压（可跑 pkg / python / node）"
                 : "⏳ 还没解压，进一次原版终端即可") + "\n"
                 + "私有目录  " + e.filesDir + "\n"
@@ -280,126 +394,330 @@ public class AuroraHomeActivity extends Activity {
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(i);
         } catch (Exception b) {
-            Toast.makeText(this, "入口没找到，请长按桌面图标查看快捷方式",
-                    Toast.LENGTH_LONG).show();
+            toast("入口没找到，请长按桌面图标查看快捷方式");
         }
     }
 
-    // ---------------- 页 2：命令 ----------------
-    private void buildShell() {
+    // ---------------- 页 2：终端（v1.0.2 重构） ----------------
+    private void buildTerminal() {
         LinearLayout p = pages[1];
         LinearLayout c = AuroraUi.card(this);
-        c.addView(AuroraUi.sectionRow(this, "⚡ 系统 Shell（真执行）"));
+        c.addView(AuroraUi.sectionRow(this, "❯ 系统 Shell", "/system/bin/sh"));
         c.addView(AuroraUi.text(this,
-                "走 /system/bin/sh，不是 ZeroTermux 的 Linux 用户态，没有 pkg / python。",
+                "真执行、真输出。不是 ZeroTermux 的 Linux 用户态，没有 pkg / python。",
                 12, AuroraUi.SUB, false));
         c.addView(AuroraUi.space(this, 10));
-        final EditText input = new EditText(this);
-        input.setHint("输入命令，例如  uname -a");
-        input.setTextColor(AuroraUi.TEXT);
-        input.setHintTextColor(AuroraUi.SUB);
-        input.setBackgroundDrawable(AuroraUi.glass(AuroraUi.CARD_HI, AuroraUi.LINE,
-                AuroraUi.dp(this, 12), AuroraUi.dp(this, 1)));
-        input.setPadding(AuroraUi.dp(this, 12), AuroraUi.dp(this, 10),
-                AuroraUi.dp(this, 12), AuroraUi.dp(this, 10));
-        input.setText("uname -a; echo ---; getprop ro.product.model");
-        input.setTag(Float.valueOf(14f));
-        c.addView(input, AuroraUi.lp(this, 10));
+        c.addView(AuroraUi.divider(this));
+        c.addView(AuroraUi.space(this, 10));
 
-        final TextView out = AuroraUi.text(this, "输出会显示在这里", 12, AuroraUi.MINT, false);
-        out.setPadding(AuroraUi.dp(this, 12), AuroraUi.dp(this, 12),
-                AuroraUi.dp(this, 12), AuroraUi.dp(this, 12));
-        out.setBackgroundDrawable(AuroraUi.glass(0xFF08111F, AuroraUi.LINE,
-                AuroraUi.dp(this, 12), AuroraUi.dp(this, 1)));
-        out.setMinHeight(AuroraUi.dp(this, 180));
-
-        TextView run = AuroraUi.button(this, "▶ 运行", true);
-        run.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                final String cmd = input.getText().toString().trim();
-                if (cmd.length() == 0) return;
-                remember(cmd);
-                out.setText("执行中…");
-                new Thread(new Runnable() {
-                    @Override public void run() {
-                        final AuroraTools.Result r = AuroraTools.run(cmd);
-                        ui.post(new Runnable() {
-                            @Override public void run() {
-                                out.setText((r.output == null || r.output.length() == 0
-                                        ? "(无输出)" : r.output)
-                                        + "\n\n退出码 " + r.exit
-                                        + (r.timeout ? " · 已超时强杀" : ""));
-                            }
-                        });
+        // 运行环境 + 超时档位
+        LinearLayout meta = AuroraUi.row(this);
+        meta.addView(AuroraUi.text(this, "超时", 11, AuroraUi.SUB, false));
+        for (int i = 0; i < TIMEOUTS.length; i++) {
+            final int idx = i;
+            TextView chip = AuroraUi.chip(this, TIMEOUTS[i] + "s", i == timeoutIdx);
+            chip.setPadding(AuroraUi.dp(this, 9), AuroraUi.dp(this, 6),
+                    AuroraUi.dp(this, 9), AuroraUi.dp(this, 6));
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    timeoutIdx = idx;
+                    for (int k = 0; k < timeoutChips.length; k++) {
+                        timeoutChips[k].setTextColor(k == idx ? AuroraUi.MINT : AuroraUi.SUB);
+                        timeoutChips[k].setBackgroundDrawable(k == idx
+                                ? AuroraUi.glass(0xFF16342F, AuroraUi.MINT,
+                                        AuroraUi.dp(AuroraHomeActivity.this, 11),
+                                        AuroraUi.dp(AuroraHomeActivity.this, 1))
+                                : AuroraUi.glass(AuroraUi.CARD_HI, AuroraUi.LINE,
+                                        AuroraUi.dp(AuroraHomeActivity.this, 11),
+                                        AuroraUi.dp(AuroraHomeActivity.this, 1)));
                     }
-                }).start();
-            }
-        });
-        c.addView(run, AuroraUi.lp(this, 10));
-        TextView copyOut = AuroraUi.button(this, "⧉  复制输出", false);
-        copyOut.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                ClipboardManager cm = (ClipboardManager)
-                        getSystemService(Context.CLIPBOARD_SERVICE);
-                if (cm != null) {
-                    cm.setPrimaryClip(ClipData.newPlainText("out", out.getText().toString()));
-                    Toast.makeText(AuroraHomeActivity.this, "输出已复制",
-                            Toast.LENGTH_SHORT).show();
+                    savePref();
+                    toast("超时 " + TIMEOUTS[idx] + " 秒");
                 }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.leftMargin = AuroraUi.dp(this, 6);
+            meta.addView(chip, lp);
+            timeoutChips[i] = chip;
+        }
+        c.addView(meta, AuroraUi.lp(this, 10));
+
+        // 输入行：提示符 + 输入框
+        LinearLayout inputRow = AuroraUi.row(this);
+        TextView prompt = AuroraUi.mono(this, "$", 15, AuroraUi.MINT);
+        prompt.setPadding(0, 0, AuroraUi.dp(this, 8), 0);
+        inputRow.addView(prompt);
+        termInput = new EditText(this);
+        termInput.setHint("输入命令，例如  uname -a");
+        termInput.setTextColor(AuroraUi.TEXT);
+        termInput.setHintTextColor(AuroraUi.SUB);
+        termInput.setTypeface(android.graphics.Typeface.MONOSPACE);
+        termInput.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13f);
+        termInput.setTag(Float.valueOf(13f));
+        termInput.setBackgroundDrawable(AuroraUi.glass(AuroraUi.CARD_HI, AuroraUi.LINE,
+                AuroraUi.dp(this, 12), AuroraUi.dp(this, 1)));
+        termInput.setPadding(AuroraUi.dp(this, 12), AuroraUi.dp(this, 10),
+                AuroraUi.dp(this, 12), AuroraUi.dp(this, 10));
+        termInput.setMinLines(1);
+        termInput.setMaxLines(5);
+        termInput.setGravity(Gravity.TOP);
+        termInput.setText("uname -a; echo ---; getprop ro.product.model");
+        inputRow.addView(termInput, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        c.addView(inputRow, AuroraUi.lp(this, 8));
+
+        // 历史导航行
+        LinearLayout nav = AuroraUi.row(this);
+        nav.addView(smallBtn("◀ 上一条", false), cell());
+        nav.addView(smallBtn("下一条 ▶", false), cell());
+        nav.addView(smallBtn("⌫ 清空输入", false), cell());
+        TextView[] navBtns = new TextView[3];
+        for (int i = 0; i < 3; i++) navBtns[i] = (TextView) nav.getChildAt(i);
+        navBtns[0].setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { stepHistory(-1); }
+        });
+        navBtns[1].setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { stepHistory(1); }
+        });
+        navBtns[2].setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { termInput.setText(""); }
+        });
+        c.addView(nav, AuroraUi.lp(this, 10));
+
+        // 主操作行
+        LinearLayout btns = AuroraUi.row(this);
+        runBtn = smallBtn("▶ 运行", true);
+        TextView stop = smallBtn("■ 停止", false);
+        TextView copy = smallBtn("⧉ 复制", false);
+        TextView clear = smallBtn("🗑 清空", false);
+        btns.addView(runBtn, cell());
+        btns.addView(stop, cell());
+        btns.addView(copy, cell());
+        btns.addView(clear, cell());
+        runBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                execute(termInput.getText().toString());
             }
         });
-        c.addView(copyOut, AuroraUi.lp(this, 10));
-        c.addView(out);
+        stop.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { stopRunning(); }
+        });
+        copy.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { copyText("out", outText.getText().toString()); }
+        });
+        clear.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                termBuf.setLength(0);
+                outText.setText("（已清空）");
+                termStatus.setText("○ 就绪");
+            }
+        });
+        c.addView(btns, AuroraUi.lp(this, 10));
+
+        termStatus = AuroraUi.text(this, "○ 就绪 · 超时 " + TIMEOUTS[timeoutIdx] + "s",
+                11, AuroraUi.SUB, false);
+        c.addView(termStatus, AuroraUi.lp(this, 8));
+
+        outText = AuroraUi.terminalBox(this, "输出会显示在这里\n");
+        termScroll = new ScrollView(this);
+        termScroll.setFillViewport(true);
+        termScroll.setVerticalScrollBarEnabled(false);
+        termScroll.addView(outText, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        c.addView(termScroll);
         p.addView(c, AuroraUi.lp(this, 14));
 
+        // 系统命令速查（2 列）
         LinearLayout c2 = AuroraUi.card(this);
-        c2.addView(AuroraUi.sectionRow(this, "📋 复制到完整终端"));
-        c2.addView(AuroraUi.text(this,
-                "点一下复制命令并打开原版，长按输入框粘贴回车即可在完整 Linux 环境里跑。",
-                12, AuroraUi.SUB, false));
-        c2.addView(AuroraUi.space(this, 8));
+        c2.addView(AuroraUi.sectionRow(this, "📋 系统命令速查", "点一下直接跑"));
+        for (int i = 0; i < AuroraTools.SYS_NAMES.length; i += 2) {
+            LinearLayout line = AuroraUi.row(this);
+            for (int k = 0; k < 2 && i + k < AuroraTools.SYS_NAMES.length; k++) {
+                final int idx = i + k;
+                TextView chip = AuroraUi.chip(this, AuroraTools.SYS_NAMES[idx]);
+                chip.setGravity(Gravity.CENTER);
+                chip.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        prefillAndRun(AuroraTools.SYS_CMDS[idx]);
+                    }
+                });
+                LinearLayout.LayoutParams lp = cell();
+                if (k == 0) lp.rightMargin = AuroraUi.dp(this, 6);
+                line.addView(chip, lp);
+            }
+            c2.addView(line, AuroraUi.lp(this, 6));
+        }
+        p.addView(c2, AuroraUi.lp(this, 14));
+
+        // pkg 命令：复制到完整终端
+        LinearLayout c3 = AuroraUi.card(this);
+        c3.addView(AuroraUi.sectionRow(this, "📦 复制到完整终端", "pkg 只能在 Linux 用户态"));
         for (final String s : AuroraTools.COMMANDS) {
             TextView chip = AuroraUi.chip(this, s);
             chip.setTextColor(AuroraUi.TEXT);
             chip.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { copyAndOpen(s); }
             });
-            c2.addView(chip, AuroraUi.lp(this, 6));
+            c3.addView(chip, AuroraUi.lp(this, 6));
         }
-        p.addView(c2, AuroraUi.lp(this, 14));
+        p.addView(c3, AuroraUi.lp(this, 14));
 
-        LinearLayout c3 = AuroraUi.card(this);
-        c3.addView(AuroraUi.sectionRow(this, "🕘 最近命令"));
-        c3.addView(AuroraUi.text(this,
-                history.isEmpty() ? "（还没有记录）" : joinHistory(),
-                12, AuroraUi.SUB, false));
-        p.addView(c3, AuroraUi.lp(this, 10));
+        // 最近命令
+        LinearLayout c4 = AuroraUi.card(this);
+        c4.addView(AuroraUi.sectionRow(this, "🕘 最近命令", "重启后仍在"));
+        histText = AuroraUi.mono(this, "（还没有记录）", 11, AuroraUi.SUB);
+        c4.addView(histText);
+        c4.addView(AuroraUi.space(this, 10));
+        LinearLayout hrow = AuroraUi.row(this);
+        TextView first = smallBtn("↥ 载入第 1 条", false);
+        TextView wipe = smallBtn("清空历史", false);
+        hrow.addView(first, cell());
+        hrow.addView(wipe, cell());
+        first.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (history.isEmpty()) { toast("暂无历史"); return; }
+                termInput.setText(history.get(0));
+                toast("已载入，点 ▶ 运行");
+            }
+        });
+        wipe.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                history.clear(); histCursor = -1; savePref(); refreshHistory();
+                toast("历史已清空");
+            }
+        });
+        c4.addView(hrow);
+        p.addView(c4, AuroraUi.lp(this, 10));
+        refreshHistory();
     }
 
-    private void remember(String cmd) {
-        history.remove(cmd);
-        history.add(0, cmd);
-        while (history.size() > 8) history.remove(history.size() - 1);
+    /** 上一条 / 下一条：-1 往新，1 往旧（列表 0 是最新）。 */
+    private void stepHistory(int dir) {
+        if (history.isEmpty()) { toast("暂无历史"); return; }
+        histCursor = histCursor + dir;
+        if (histCursor < 0) histCursor = 0;
+        if (histCursor >= history.size()) histCursor = history.size() - 1;
+        termInput.setText(history.get(histCursor));
+        termInput.setSelection(termInput.getText().length());
     }
 
-    private String joinHistory() {
-        StringBuilder s = new StringBuilder();
-        for (int i = 0; i < history.size(); i++) s.append(i + 1).append(". ").append(history.get(i)).append('\n');
-        return s.toString().trim();
+    private void prefillAndRun(String cmd) {
+        termInput.setText(cmd);
+        select(1);
+        execute(cmd);
+    }
+
+    private void execute(String raw) {
+        if (running) { toast("已有命令在执行，可点「■ 停止」"); return; }
+        final String cmd = raw == null ? "" : raw.trim();
+        if (cmd.length() == 0) { toast("命令为空"); return; }
+        remember(cmd);
+        running = true;
+        stopFlag.set(false);
+        runBtn.setText("● 运行中");
+        runBtn.setEnabled(false);
+        termStatus.setText("● 执行中 · 超时 " + TIMEOUTS[timeoutIdx] + "s");
+        appendTerm("$ " + cmd.replace("\n", "\n  ") + "\n");
+        final int limit = TIMEOUTS[timeoutIdx];
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final AuroraTools.Result r = AuroraTools.run(cmd, limit, runningProc, stopFlag);
+                ui.post(new Runnable() {
+                    @Override public void run() {
+                        String body = (r.output == null || r.output.length() == 0)
+                                ? "(无输出)" : r.output;
+                        appendTerm(body + "\n");
+                        String tail;
+                        if (r.cancelled) tail = "■ 已手动停止";
+                        else if (r.timeout) tail = "⚠ 超时强杀";
+                        else if (r.exit == 0) tail = "✓ 完成";
+                        else tail = "✗ 退出码 " + r.exit;
+                        appendTerm("--------------------\n" + tail
+                                + " · 耗时 " + r.millis + " ms · 超时 " + limit + "s\n\n");
+                        termStatus.setText(tail + " · " + r.millis + " ms");
+                        termStatus.setTextColor(r.cancelled || r.timeout
+                                ? AuroraUi.WARN
+                                : (r.exit == 0 ? AuroraUi.OK : AuroraUi.ERR));
+                        running = false;
+                        runBtn.setText("▶ 运行");
+                        runBtn.setEnabled(true);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void appendTerm(String s) {
+        termBuf.append(s);
+        if (termBuf.length() > 16000) termBuf.delete(0, termBuf.length() - 12000);
+        outText.setText(termBuf.toString());
+        outText.setTextColor(AuroraUi.MINT);
+        if (termScroll != null) {
+            termScroll.post(new Runnable() {
+                @Override public void run() { termScroll.fullScroll(View.FOCUS_DOWN); }
+            });
+        }
+    }
+
+    private void stopRunning() {
+        if (!running) { toast("当前没有在跑的命令"); return; }
+        stopFlag.set(true);
+        Process p = runningProc.get();
+        if (p != null) {
+            try { p.destroyForcibly(); } catch (Throwable ignored) {}
+        }
+        termStatus.setText("■ 已请求停止…");
+    }
+
+    private void copyText(String label, String s) {
+        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm != null) {
+            cm.setPrimaryClip(ClipData.newPlainText(label, s));
+            toast("已复制");
+        }
     }
 
     private void copyAndOpen(String cmd) {
-        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-        if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("cmd", cmd));
-        Toast.makeText(this, "已复制：" + cmd + "\n粘贴回车即可运行", Toast.LENGTH_SHORT).show();
+        copyText("cmd", cmd);
+        toast("已复制：" + cmd + "\n粘贴回车即可运行");
         openOriginal();
     }
 
     // ---------------- 页 3：扩展 ----------------
     private void buildExtend() {
         LinearLayout p = pages[2];
+
+        // v1.0.2 新增：脚本片段
+        LinearLayout cs = AuroraUi.card(this);
+        cs.addView(AuroraUi.sectionRow(this, "✦ 脚本片段", "填入终端并立即执行"));
+        cs.addView(AuroraUi.text(this,
+                "多命令合成一段，走系统 Shell 真跑；点一下自动切到终端页。",
+                12, AuroraUi.SUB, false));
+        cs.addView(AuroraUi.space(this, 10));
+        for (int i = 0; i < AuroraTools.SCRIPT_NAMES.length; i += 2) {
+            LinearLayout line = AuroraUi.row(this);
+            for (int k = 0; k < 2 && i + k < AuroraTools.SCRIPT_NAMES.length; k++) {
+                final int idx = i + k;
+                TextView chip = AuroraUi.chip(this, AuroraTools.SCRIPT_NAMES[idx]);
+                chip.setGravity(Gravity.CENTER);
+                chip.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        prefillAndRun(AuroraTools.SCRIPT_BODIES[idx]);
+                    }
+                });
+                LinearLayout.LayoutParams lp = cell();
+                if (k == 0) lp.rightMargin = AuroraUi.dp(this, 6);
+                line.addView(chip, lp);
+            }
+            cs.addView(line, AuroraUi.lp(this, 6));
+        }
+        p.addView(cs, AuroraUi.lp(this, 14));
+
         LinearLayout c = AuroraUi.card(this);
-        c.addView(AuroraUi.sectionRow(this, "常用运行时（在完整终端里装）"));
+        c.addView(AuroraUi.sectionRow(this, "常用运行时", "在完整终端里装"));
         c.addView(AuroraUi.text(this,
                 "ZeroTermux 自带源切换与容器，这里只提供命令速查；点一下复制并进原版。",
                 12, AuroraUi.SUB, false));
@@ -417,27 +735,36 @@ public class AuroraHomeActivity extends Activity {
         p.addView(c, AuroraUi.lp(this, 14));
 
         LinearLayout c2 = AuroraUi.card(this);
-        c2.addView(AuroraUi.sectionRow(this, "📂 文件速览（零权限）"));
+        c2.addView(AuroraUi.sectionRow(this, "📂 文件速览", "零权限 · SAF"));
         c2.addView(AuroraUi.text(this,
-                "调系统文件选择器，只读你选中的那一个文件，显示名称、大小与前 20 行文本。",
+                "调系统文件选择器，只读你选中的那一个文件，显示名称、大小、行数与前 20 行。",
                 12, AuroraUi.SUB, false));
         c2.addView(AuroraUi.space(this, 10));
-        TextView pick = AuroraUi.button(this, "选择文件查看", false);
+        LinearLayout frow = AuroraUi.row(this);
+        TextView pick = AuroraUi.button(this, "选择文件查看", true);
+        TextView copyFile = AuroraUi.button(this, "⧉ 复制内容", false);
+        frow.addView(pick, cell());
+        frow.addView(copyFile, cell());
         pick.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 i.addCategory(Intent.CATEGORY_OPENABLE);
                 i.setType("*/*");
                 try { startActivityForResult(i, REQ_FILE); }
-                catch (Exception e) { Toast.makeText(AuroraHomeActivity.this,
-                        "打不开文件选择器", Toast.LENGTH_SHORT).show(); }
+                catch (Exception e) { toast("打不开文件选择器"); }
             }
         });
-        c2.addView(pick, AuroraUi.lp(this, 10));
-        fileText = AuroraUi.text(this, "还没选文件", 12, AuroraUi.MINT, false);
+        copyFile.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (lastFileText.length() == 0) { toast("还没选文件"); return; }
+                copyText("file", lastFileText);
+            }
+        });
+        c2.addView(frow, AuroraUi.lp(this, 10));
+        fileText = AuroraUi.mono(this, "还没选文件", 11, AuroraUi.MINT);
         fileText.setPadding(AuroraUi.dp(this, 12), AuroraUi.dp(this, 12),
                 AuroraUi.dp(this, 12), AuroraUi.dp(this, 12));
-        fileText.setBackgroundDrawable(AuroraUi.glass(0xFF08111F, AuroraUi.LINE,
+        fileText.setBackgroundDrawable(AuroraUi.glass(AuroraUi.TERM_BG, AuroraUi.LINE,
                 AuroraUi.dp(this, 12), AuroraUi.dp(this, 1)));
         c2.addView(fileText);
         p.addView(c2, AuroraUi.lp(this, 14));
@@ -458,25 +785,48 @@ public class AuroraHomeActivity extends Activity {
         super.onActivityResult(req, res, data);
         if (req != REQ_FILE || res != RESULT_OK || data == null || data.getData() == null) return;
         Uri u = data.getData();
+        String name = "未知文件";
+        long size = -1;
+        Cursor cur = null;
+        try {
+            cur = getContentResolver().query(u, null, null, null, null);
+            if (cur != null && cur.moveToFirst()) {
+                int ni = cur.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                int si = cur.getColumnIndex(OpenableColumns.SIZE);
+                if (ni >= 0) name = cur.getString(ni);
+                if (si >= 0 && !cur.isNull(si)) size = cur.getLong(si);
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (cur != null) try { cur.close(); } catch (Exception ignored) {}
+        }
+
         StringBuilder sb = new StringBuilder();
+        sb.append("名称  ").append(name).append('\n');
+        sb.append("大小  ").append(size >= 0 ? AuroraTools.human(size) : "（系统未提供）").append('\n');
+        sb.append("URI   ").append(u.toString()).append("\n\n");
+        int shown = 0, total = 0, bytes = 0;
         try {
             InputStream in = getContentResolver().openInputStream(u);
             if (in == null) throw new IllegalStateException("空流");
             BufferedReader r = new BufferedReader(new InputStreamReader(in, "UTF-8"));
             String line;
-            int n = 0, bytes = 0;
-            sb.append("URI  ").append(u.toString()).append("\n\n");
-            while ((line = r.readLine()) != null && n < 20 && bytes < 8192) {
-                sb.append(line).append('\n');
-                bytes += line.length();
-                n++;
+            while ((line = r.readLine()) != null && total < 2000) {
+                total++;
+                if (shown < 20 && bytes < 8192) {
+                    sb.append(line).append('\n');
+                    bytes += line.length();
+                    shown++;
+                }
             }
             r.close();
-            if (n == 0) sb.append("（二进制文件或空文件，不预览内容）");
+            sb.append("\n总行数  ").append(total).append(total >= 2000 ? "+（已达上限）" : "").append('\n');
+            if (shown == 0) sb.append("（二进制文件或空文件，不预览内容）");
         } catch (Exception e) {
             sb.append("读取失败：").append(e.getClass().getSimpleName());
         }
-        fileText.setText(sb.toString().trim());
+        lastFileText = sb.toString();
+        fileText.setText(lastFileText.trim());
     }
 
     // ---------------- 页 4：关于 ----------------
@@ -485,7 +835,7 @@ public class AuroraHomeActivity extends Activity {
         LinearLayout c = AuroraUi.card(this);
         c.addView(AuroraUi.sectionRow(this, "法律声明（GPLv3）"));
         c.addView(AuroraUi.text(this,
-                "极光 ZeroTermux · 图形增量层 v1.0.1\n"
+                "极光 ZeroTermux · 图形增量层 v" + AuroraTools.AURORA_VERSION + "\n"
                         + "基于 hanxinhao000/ZeroTermux（GPL-3.0-only）的修改版本，修改日期 2026-12-08。\n"
                         + "本作品整体同样以 GPL-3.0-only 授权，完整源码见本仓库。\n\n"
                         + "上游例外：terminal-emulator / terminal-view 为 Apache-2.0；\n"
@@ -506,6 +856,19 @@ public class AuroraHomeActivity extends Activity {
                 12, AuroraUi.SUB, false));
         p.addView(c2, AuroraUi.lp(this, 14));
 
+        LinearLayout c4 = AuroraUi.card(this);
+        c4.addView(AuroraUi.sectionRow(this, "v1.0.2 更新记录", "本版"));
+        c4.addView(AuroraUi.text(this,
+                "· 终端页重构：等宽输出、命令回显、自动滚底、耗时与退出码\n"
+                        + "· 可「■ 停止」正在跑的进程；8/15/30 秒三档超时\n"
+                        + "· 命令历史持久化 20 条，上一条/下一条可翻\n"
+                        + "· 12 条系统命令速查 + 6 段脚本片段，一键填入并运行\n"
+                        + "· 总览页「一键系统体检」，文件速览补名称/大小/行数/复制\n"
+                        + "· 字号与超时偏好重启后保留；按钮加按压反馈，分区加副标题\n"
+                        + "· 上游 Java / Kotlin / 资源 / gradle 依旧一个字没改",
+                12, AuroraUi.SUB, false));
+        p.addView(c4, AuroraUi.lp(this, 14));
+
         LinearLayout c3 = AuroraUi.card(this);
         c3.addView(AuroraUi.sectionRow(this, "上游与来源"));
         c3.addView(AuroraUi.text(this,
@@ -519,10 +882,10 @@ public class AuroraHomeActivity extends Activity {
                 Intent i = new Intent(Intent.ACTION_SEND);
                 i.setType("text/plain");
                 i.putExtra(Intent.EXTRA_TEXT,
-                        "极光 ZeroTermux v1.0.1\n" + envLines(AuroraTools.inspect(AuroraHomeActivity.this)));
+                        "极光 ZeroTermux v" + AuroraTools.AURORA_VERSION + "\n"
+                                + envLines(AuroraTools.inspect(AuroraHomeActivity.this)));
                 try { startActivity(Intent.createChooser(i, "分享")); }
-                catch (Exception e) { Toast.makeText(AuroraHomeActivity.this,
-                        "没有可分享的应用", Toast.LENGTH_SHORT).show(); }
+                catch (Exception e) { toast("没有可分享的应用"); }
             }
         });
         c3.addView(share);

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""v1.0.1 交付前静态断言：单桌面入口、图标资源、Manifest 受控改动、文档一致。
+"""v1.0.2 交付前静态断言：单桌面入口、图标资源、Manifest 受控改动、终端功能、文档一致。
 
 纯字符串/XML 检查，不依赖 Android SDK；CI 在编译前调用，挡住回归。
 用法：python3 scripts/assert_release.py
@@ -72,26 +72,39 @@ def main():
             chk("adaptive 合法 " + n, False, str(e)[:90])
 
     j = read("app/src/main/java/com/termux/aurora/AuroraHomeActivity.java")
-    for k in ("statusBarHeight()", "getPackageName()", "openGuide()", "复制输出",
-              "单桌面入口", "v1.0.1", "上游改动范围", "AuroraUi.MINT"):
+    for k in ("statusBarHeight()", "getPackageName()", "openGuide()", "单桌面入口",
+              "上游改动范围", "terminalBox", "stopRunning()", "prefillAndRun(",
+              "stepHistory(", "savePref()", "SYS_CMDS", "SCRIPT_BODIES",
+              "AuroraTools.AURORA_VERSION", "lastFileText", "OpenableColumns"):
         chk("Java 含 " + k, k in j)
     chk("Java 不硬编码包名", 'ComponentName("com.termux"' not in j)
     chk("Java 大括号平衡", j.count("{") == j.count("}"),
         "%d/%d" % (j.count("{"), j.count("}")))
+    chk("Java 无 v1.0.1 残留", "v1.0.1" not in j)
+
+    t = read("app/src/main/java/com/termux/aurora/AuroraTools.java")
+    for k in ('AURORA_VERSION = "1.0.2"', "AtomicBoolean", "AtomicReference",
+              "SYS_NAMES", "SYS_CMDS", "SCRIPT_NAMES", "SCRIPT_BODIES", "cancelled", "millis"):
+        chk("Tools 含 " + k, k in t)
+    u = read("app/src/main/java/com/termux/aurora/AuroraUi.java")
+    for k in ("mono(", "terminalBox(", "press(", "divider(", "sectionRow(Context c, String s, String hint)"):
+        chk("Ui 含 " + k, k in u)
 
     z = read("scripts/zt_build.py")
     chk("重建脚本含 LAUNCHER→DEFAULT", "s.replace(LAUNCHER, DEFAULT, 1)" in z)
     chk("重建脚本含新入口块", 'android:label="极光终端"' in z)
 
+    for f in ("AURORA_README.md", "AURORA_CHANGES.md", "AURORA_NOTICE.md"):
+        c = read(f)
+        chk("文档含 v1.0.2 " + f, "v1.0.2" in c)
+        chk("文档无 v1.0.0 " + f, "v1.0.0" not in c)
     r = read("AURORA_README.md")
     chk("README 已删双图标旧文案",
         "桌面会多一个" not in r and "两个入口互不影响" not in r)
     chk("README 说明单入口", "桌面只有一个" in r)
-    for f in ("AURORA_README.md", "AURORA_CHANGES.md", "AURORA_NOTICE.md"):
-        chk("文档无 v1.0.0 残留 " + f, "v1.0.0" not in read(f))
     for f in (".github/workflows/aurora-build.yml", ".github/workflows/deliver-apk.yml"):
         c = read(f)
-        chk("CI 版本 v1.0.1 " + f, "v1.0.1" in c and "v1.0.0" not in c)
+        chk("CI 版本 v1.0.2 " + f, "v1.0.2" in c and "v1.0.0" not in c)
     chk("Release 说明无旧文案",
         "只在 Manifest 末尾纯追加" not in read(".github/workflows/aurora-build.yml"))
 
